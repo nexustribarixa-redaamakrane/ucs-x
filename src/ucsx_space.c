@@ -46,6 +46,7 @@ const char* ucsx_status_string(ucsx_status_t status) {
         case UCSX_ERR_ALLOCATION_FAILED:    return "memory allocation failed";
         case UCSX_ERR_INTERNAL:            return "internal error";
         case UCSX_ERR_UNSUPPORTED:         return "unsupported operation";
+        case UCSX_ERR_NOT_FOUND:          return "not found";
         default:                           return "unknown status";
     }
 }

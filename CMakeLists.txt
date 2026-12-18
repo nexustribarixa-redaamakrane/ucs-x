@@ -39,12 +39,19 @@ add_library(ucsx STATIC
     src/ucsx_uax15_normalization.c
     src/ucsx_uax29_segmentation.c
     src/ucsx_uax31_identifiers.c
+    src/ucsx_uax34_named_sequences.c
+    src/ucsx_uax42_ucd_xml.c
+    src/ucsx_uax50_vtl.c
     src/ucsx_utr17_encoding_model.c
+    src/ucsx_utr25_mathematics.c
     src/ucsx_utr33_conformance.c
+    src/ucsx_utr59_east_asian_spacing.c
     src/ucsx_uts10_collation.c
     src/ucsx_uts18_regex.c
+    src/ucsx_uts35_cldr.c
     src/ucsx_uts39_security.c
     src/ucsx_uts55_source_code.c
+    src/ucsx_uts58_links.c
     src/ucsx_uts61_set_notation.c
 )
 add_library(UCSX::ucsx ALIAS ucsx)

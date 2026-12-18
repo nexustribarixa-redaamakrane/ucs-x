@@ -28,13 +28,13 @@ Dispositions:
 | UAX #24 | Script Property | **Mirrored** | `ucsx_uax24_script.h/.c`: extended Script = Unknown (Zzzz) |
 | UAX #29 | Text Segmentation | **Mirrored** (grapheme) | `ucsx_uax29_segmentation.h/.c`: extended GCB = Other, not Extended_Pictographic |
 | UAX #31 | Identifiers and Syntax | **Mirrored** | `ucsx_uax31_identifiers.h/.c`: extended values are not XID/ID |
-| UAX #34 | Named Character Sequences | Delegated | Named sequences are UCS-M only; extended code points have no names |
+| UAX #34 | Named Character Sequences | **Mirrored** | `ucsx_uax34_named_sequences.h/.c`: UCS-M names from the SDK; a sequence containing any extended value is never registered |
 | UAX #38 | Unihan Database | Not applicable | Han data over the UCS-M repertoire |
 | UAX #41 | Common References | Documentation | Reference catalog only |
-| UAX #42 | UCD in XML | Delegated | Base UCD XML; extended defaults are documented in the UCS-X UCD view |
+| UAX #42 | UCD in XML | **Mirrored** | `ucsx_uax42_ucd_xml.h/.c`: SDK records for UCS-M; extended records with UCS-X default properties |
 | UAX #44 | Unicode Character Database | **Mirrored** | `ucsx_uax44_ucd.h/.c`: full UCS-M properties; UCS-X defaults for extended values |
 | UAX #45 | U-Source Ideographs | Not applicable | Repertoire is UCS-M |
-| UAX #50 | Vertical Text Layout | Delegated | Base vertical orientation; extended values default |
+| UAX #50 | Vertical Text Layout | **Mirrored** | `ucsx_uax50_vtl.h/.c`: extended Vertical_Orientation = R (rotated) |
 | UAX #53 | Arabic Mark Rendering | Not applicable | Script-specific rendering |
 | UAX #57 | Unikemet | Not applicable | Egyptian hieroglyph database |
 | UAX #60 | Data for East Asian Scripts | Not applicable | Jurchen/Seal/Nushu/Tangut source data |
@@ -45,13 +45,13 @@ Dispositions:
 | --- | --- | --- | --- |
 | UTS #10 | Collation Algorithm | **Mirrored** (order model) | `ucsx_uts10_collation.h/.c`: UCS-M via SDK; extended implicit weights after base, code-point order; order-preserving sort keys |
 | UTS #18 | Unicode Regular Expressions | **Mirrored** | `ucsx_uts18_regex.h/.c`: property escapes over UCS-X defaults + Extended_Private_Use / Reserved |
-| UTS #35 | CLDR Core | Delegated | Locale data applies to UCS-M; no extended locale data is defined |
+| UTS #35 | CLDR Core | **Mirrored** (repertoire) | `ucsx_uts35_cldr.h/.c`: extended values are outside the CLDR repertoire; locale data itself stays in the SDK |
 | UTS #37 | Ideographic Variation Database | Not applicable | Variation sequences over UCS-M ideographs |
 | UTS #39 | Security Mechanisms | **Mirrored** | `ucsx_uts39_security.h/.c`: skeletons run-wise; extended values restricted, no confusables |
 | UTS #46 | IDNA Compatibility | Not applicable | Extended code points are not valid IDNA; the SDK handles UCS-M |
 | UTS #51 | Emoji | Not applicable | Extended code points are not emoji |
 | UTS #55 | Source Code Handling | **Mirrored** | `ucsx_uts55_source_code.h/.c`: extended values are never bidi controls or joiners |
-| UTS #58 | Link Detection and Formatting | Delegated | Extended code points are not URL/email characters |
+| UTS #58 | Link Detection and Formatting | **Mirrored** | `ucsx_uts58_links.h/.c`: extended code points terminate links and cannot be escaped as Unicode |
 | UTS #61 | Set Notation | **Mirrored** | `ucsx_uts61_set_notation.h/.c`: ranges and property sets over arbitrary-precision values |
 
 ## UTR (Unicode Technical Reports)
@@ -60,19 +60,19 @@ Dispositions:
 | --- | --- | --- | --- |
 | UTR #17 | Character Encoding Model | **Mirrored** | `ucsx_utr17_encoding_model.h/.c`: 20 model entries (space × form × scheme), unit widths, bounded/unbounded maxima |
 | UTR #23 | Character Property Model | **Mirrored** | `ucsx_utr23_property_model.h/.c`: 14 properties with kind and value names |
-| UTR #25 | Unicode Support for Mathematics | Delegated | Base math properties; extended values have no math data |
+| UTR #25 | Unicode Support for Mathematics | **Mirrored** | `ucsx_utr25_mathematics.h/.c`: extended values are never Math, math-alphanumeric or operators |
 | UTR #33 | Conformance Model | **Mirrored** | `ucsx_utr33_conformance.h/.c`: declarations (space, maxNUD, forms), standard maxNUD values, stream checking |
 | UTR #54 | Mongolian 12.1 Baseline | Not applicable | Script-specific |
 | UTR #56 | Cuneiform Sign Lists | Not applicable | Script-specific |
-| UTR #59 | East Asian Spacing | Delegated | Base spacing algorithm; extended values are neutral |
+| UTR #59 | East Asian Spacing | **Mirrored** | `ucsx_utr59_east_asian_spacing.h/.c`: extended EAS = O; spacing runs over UCS-X grapheme clusters |
 
 ## Summary
 
 | Disposition | Count |
 | --- | --- |
-| Mirrored | 15 |
+| Mirrored | 22 |
 | Property view | 1 |
-| Delegated | 7 |
+| Delegated | 0 |
 | Not applicable | 10 |
 | Documentation | 1 |
 | **Total** | **34** |

@@ -8,7 +8,9 @@
 
 #include "ucsx/ucsx.h"
 
+#include "unicodoid/uax/uax50_vtl.h"
 #include "unicodoid/unicodoid_ucd.h"
+#include "unicodoid/utr/utr59_east_asian_spacing.h"
 
 static void make_value(ucsx_uint* v, uint64_t value) {
     ucsx_uint_init(v);
@@ -483,6 +485,147 @@ static void test_uts55(void) {
     free_values(seq, 3);
 }
 
+/* ---- UAX #34 named sequences -------------------------------------------- */
+
+static void test_uax34(void) {
+    CHECK(ucsx_uax34_count() > 0);
+    const char* name = ucsx_uax34_name_at(0);
+    CHECK(name != NULL);
+    if (!name) return;
+
+    ucsx_uint seq[64];
+    init_values(seq, 64);
+    size_t length = 0;
+    CHECK_STATUS(ucsx_uax34_sequence_for_name(name, seq, 64, &length), UCSX_OK);
+    CHECK(length >= 2);
+    const char* found = NULL;
+    CHECK_STATUS(ucsx_uax34_name_for_sequence(seq, length, &found), UCSX_OK);
+    CHECK(found != NULL && strcmp(found, name) == 0);
+    CHECK(ucsx_uax34_is_registered(seq, length));
+    CHECK(ucsx_uax34_name_at(ucsx_uax34_count()) == NULL);
+    free_values(seq, 64);
+
+    ucsx_uint mixed[3];
+    init_values(mixed, 3);
+    CHECK_STATUS(ucsx_uint_set_u64(&mixed[0], 0x41), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&mixed[1], 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&mixed[2], 0x42), UCSX_OK);
+    CHECK(!ucsx_uax34_is_registered(mixed, 3));
+    CHECK_STATUS(ucsx_uax34_name_for_sequence(mixed, 3, &found), UCSX_ERR_NOT_FOUND);
+    free_values(mixed, 3);
+
+    CHECK_STATUS(ucsx_uax34_sequence_for_name("definitely not a name", seq, 64, &length),
+                 UCSX_ERR_NOT_FOUND);
+}
+
+/* ---- UAX #42 UCD XML ----------------------------------------------------- */
+
+static void test_uax42(void) {
+    CHECK(ucsx_uax42_format() != NULL);
+    ucsx_uint v;
+    make_value(&v, 0x41);
+    char buf[256];
+    size_t n = ucsx_uax42_char_record(&v, buf, sizeof buf);
+    CHECK(n > 0);
+    CHECK(strstr(buf, "cp=\"0041\"") != NULL);
+    CHECK(ucsx_uax42_is_representable(&v) == 1);
+
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    n = ucsx_uax42_char_record(&v, buf, sizeof buf);
+    CHECK(n > 0);
+    CHECK(strstr(buf, "cp=\"110000\"") != NULL);
+    CHECK(strstr(buf, "GC=\"Co\"") != NULL);
+    CHECK(strstr(buf, "sc=\"Zzzz\"") != NULL);
+    CHECK(strstr(buf, "ccc=\"0\"") != NULL);
+    CHECK(ucsx_uax42_is_representable(&v) == 1);
+    CHECK_EQ_SIZE(ucsx_uax42_char_record(&v, buf, 3), n); /* required size reported */
+
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x200000), UCSX_OK);
+    n = ucsx_uax42_char_record(&v, buf, sizeof buf);
+    CHECK(n > 0 && strstr(buf, "GC=\"Cn\"") != NULL);
+
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0xD800), UCSX_OK);
+    CHECK(ucsx_uax42_is_representable(&v) == 0);
+    ucsx_uint_free(&v);
+}
+
+/* ---- UAX #50 vertical text layout --------------------------------------- */
+
+static void test_uax50(void) {
+    ucsx_uint v;
+    make_value(&v, 0x110000);
+    CHECK_EQ_U64(ucsx_uax50_vertical_orientation(&v), UNICODOID_VO_R);
+    CHECK_EQ_U64(ucsx_uax50_resolved_orientation(&v), UNICODOID_VTL_ROTATED);
+    CHECK(!ucsx_uax50_is_upright(&v));
+    ucsx_uint_free(&v);
+}
+
+/* ---- UTR #25 mathematics ------------------------------------------------ */
+
+static void test_utr25(void) {
+    ucsx_uint v;
+    make_value(&v, 0x1D400); /* MATHEMATICAL BOLD CAPITAL A */
+    CHECK(ucsx_utr25_is_math(&v));
+    CHECK(ucsx_utr25_is_math_alphanumeric(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    CHECK(!ucsx_utr25_is_math(&v));
+    CHECK(!ucsx_utr25_is_math_alphanumeric(&v));
+    CHECK(!ucsx_utr25_is_operator(&v));
+    ucsx_uint_free(&v);
+}
+
+/* ---- UTS #35 CLDR repertoire -------------------------------------------- */
+
+static void test_uts35(void) {
+    ucsx_uint v;
+    make_value(&v, 0x41);
+    CHECK(ucsx_uts35_is_repertoire(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    CHECK(!ucsx_uts35_is_repertoire(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0xD800), UCSX_OK);
+    CHECK(!ucsx_uts35_is_repertoire(&v));
+    ucsx_uint_free(&v);
+}
+
+/* ---- UTS #58 links ------------------------------------------------------ */
+
+static void test_uts58(void) {
+    ucsx_uint vals[4];
+    init_values(vals, 4);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[0], '/'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[1], 'a'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[2], 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[3], 'b'), UCSX_OK);
+    CHECK_EQ_SIZE(ucsx_uts58_link_detection_end(vals, 4, 0), 2);
+
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[0], 'a'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[1], 'b'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[2], '@'), UCSX_OK);
+    CHECK_EQ_SIZE(ucsx_uts58_email_local_part_start(vals, 2), 0);
+    CHECK_STATUS(ucsx_uint_set_u64(&vals[0], 0x110000), UCSX_OK);
+    CHECK_EQ_SIZE(ucsx_uts58_email_local_part_start(vals, 2), 1);
+
+    CHECK_EQ_SIZE(ucsx_uts58_minimal_escape_part(UNICODOID_URL_PART_PATH, vals, 3,
+                                                 true, NULL, 0), SIZE_MAX);
+    free_values(vals, 4);
+}
+
+/* ---- UTR #59 East Asian spacing ----------------------------------------- */
+
+static void test_utr59(void) {
+    ucsx_uint v;
+    make_value(&v, 0x110000);
+    CHECK_EQ_U64(ucsx_utr59_east_asian_spacing(&v), UNICODOID_EAS_O);
+    CHECK_EQ_U64(ucsx_utr59_cluster_value(&v, 1, false, false), UNICODOID_EAS_O);
+    ucsx_uint seq[2];
+    init_values(seq, 2);
+    CHECK_STATUS(ucsx_uint_set_u64(&seq[0], 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&seq[1], 0x110001), UCSX_OK);
+    CHECK_EQ_SIZE(ucsx_utr59_spacing_offsets(seq, 2, false, false, NULL, 0), 0);
+    free_values(seq, 2);
+    ucsx_uint_free(&v);
+}
+
 int main(void) {
     test_utr17();
     test_utr33();
@@ -496,5 +639,12 @@ int main(void) {
     test_uax14();
     test_uts61();
     test_uts55();
+    test_uax34();
+    test_uax42();
+    test_uax50();
+    test_utr25();
+    test_uts35();
+    test_uts58();
+    test_utr59();
     return ucsx_test_summary("algorithms");
 }
