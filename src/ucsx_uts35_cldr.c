@@ -1,10 +1,21 @@
 #include "ucsx/uts/ucsx_uts35_cldr.h"
 
-#include "ucsx_internal.h"
+#include <string.h>
 
-bool ucsx_uts35_is_repertoire(const ucsx_uint* value) {
-    if (!value) return false;
-    uint32_t cp = 0;
-    if (!ucsx_internal_is_ucsm(value, &cp)) return false;
-    return !ucsx_is_surrogate_u64(cp);
+ucsx_status_t ucsx_uts35_cldr_profile(
+    const ucsx_uint* value,
+    ucsx_uts35_cldr_profile_t* out
+) {
+    if (!value || !out) return UCSX_ERR_INVALID_ARGUMENT;
+    memset(out, 0, sizeof *out);
+    out->repertoire = ucsx_uts35_cldr_is_repertoire(value);
+    out->number = ucsx_uts35_cldr_numbers_is_digit(value);
+    out->date_pattern = ucsx_uts35_cldr_dates_is_pattern_value(value);
+    out->collatable = ucsx_uts35_cldr_collation_is_text_value(value);
+    out->general_text = ucsx_uts35_cldr_general_is_text_value(value);
+    out->keyboard_text = ucsx_uts35_cldr_keyboards_is_key_value(value);
+    out->message_pattern = ucsx_uts35_cldr_messageformat_is_pattern_value(value);
+    out->person_name_text = ucsx_uts35_cldr_person_names_is_name_value(value);
+    out->supplemental_text = ucsx_uts35_cldr_supplemental_is_text_value(value);
+    return UCSX_OK;
 }

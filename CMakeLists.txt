@@ -49,6 +49,15 @@ add_library(ucsx STATIC
     src/ucsx_uts10_collation.c
     src/ucsx_uts18_regex.c
     src/ucsx_uts35_cldr.c
+    src/ucsx_uts35_cldr/cldr_core.c
+    src/ucsx_uts35_cldr/cldr_numbers.c
+    src/ucsx_uts35_cldr/cldr_dates.c
+    src/ucsx_uts35_cldr/cldr_collation.c
+    src/ucsx_uts35_cldr/cldr_general.c
+    src/ucsx_uts35_cldr/cldr_keyboards.c
+    src/ucsx_uts35_cldr/cldr_messageformat.c
+    src/ucsx_uts35_cldr/cldr_person_names.c
+    src/ucsx_uts35_cldr/cldr_supplemental.c
     src/ucsx_uts39_security.c
     src/ucsx_uts55_source_code.c
     src/ucsx_uts58_links.c

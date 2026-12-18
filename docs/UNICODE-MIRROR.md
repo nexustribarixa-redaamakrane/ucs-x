@@ -45,7 +45,7 @@ Dispositions:
 | --- | --- | --- | --- |
 | UTS #10 | Collation Algorithm | **Mirrored** (order model) | `ucsx_uts10_collation.h/.c`: UCS-M via SDK; extended implicit weights after base, code-point order; order-preserving sort keys |
 | UTS #18 | Unicode Regular Expressions | **Mirrored** | `ucsx_uts18_regex.h/.c`: property escapes over UCS-X defaults + Extended_Private_Use / Reserved |
-| UTS #35 | CLDR Core | **Mirrored** (repertoire) | `ucsx_uts35_cldr.h/.c`: extended values are outside the CLDR repertoire; locale data itself stays in the SDK |
+| UTS #35 | CLDR Core | **Mirrored** (repertoire) | `ucsx_uts35_cldr.h/.c` + nine parts under `ucsx_uts35_cldr/cldr_*.{h,c}`: repertoire policies, number/pattern parsing, UCS-X collation; locale data stays in the SDK |
 | UTS #37 | Ideographic Variation Database | Not applicable | Variation sequences over UCS-M ideographs |
 | UTS #39 | Security Mechanisms | **Mirrored** | `ucsx_uts39_security.h/.c`: skeletons run-wise; extended values restricted, no confusables |
 | UTS #46 | IDNA Compatibility | Not applicable | Extended code points are not valid IDNA; the SDK handles UCS-M |

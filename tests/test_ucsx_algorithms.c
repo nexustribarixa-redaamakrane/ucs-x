@@ -579,12 +579,135 @@ static void test_utr25(void) {
 static void test_uts35(void) {
     ucsx_uint v;
     make_value(&v, 0x41);
-    CHECK(ucsx_uts35_is_repertoire(&v));
+    CHECK(ucsx_uts35_cldr_is_repertoire(&v));
+    CHECK(ucsx_uts35_cldr_version() != NULL);
+    CHECK(ucsx_uts35_cldr_is_valid_locale("en-US"));
+
+    ucsx_uts35_cldr_profile_t profile;
+    CHECK_STATUS(ucsx_uts35_cldr_profile(&v, &profile), UCSX_OK);
+    CHECK(profile.repertoire);
+    CHECK(!profile.number);
+    CHECK(profile.date_pattern);
+    CHECK(profile.collatable);
+    CHECK(profile.general_text);
+    CHECK(profile.keyboard_text);
+    CHECK(profile.message_pattern);
+    CHECK(profile.person_name_text);
+    CHECK(profile.supplemental_text);
+
+    /* Repertoire boundary: extended values are outside CLDR data, but are
+       legal literal text in a message pattern. */
     CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
-    CHECK(!ucsx_uts35_is_repertoire(&v));
+    CHECK(!ucsx_uts35_cldr_is_repertoire(&v));
+    CHECK_STATUS(ucsx_uts35_cldr_profile(&v, &profile), UCSX_OK);
+    CHECK(!profile.repertoire);
+    CHECK(!profile.number);
+    CHECK(!profile.date_pattern);
+    CHECK(!profile.collatable);
+    CHECK(!profile.general_text);
+    CHECK(!profile.keyboard_text);
+    CHECK(profile.message_pattern);
+    CHECK(!profile.person_name_text);
+    CHECK(!profile.supplemental_text);
+
     CHECK_STATUS(ucsx_uint_set_u64(&v, 0xD800), UCSX_OK);
-    CHECK(!ucsx_uts35_is_repertoire(&v));
+    CHECK(!ucsx_uts35_cldr_is_repertoire(&v));
+    CHECK(!ucsx_uts35_cldr_general_is_text_value(&v));
     ucsx_uint_free(&v);
+
+    /* Numbers: ASCII number syntax only. */
+    ucsx_uint digits[3];
+    init_values(digits, 3);
+    CHECK_STATUS(ucsx_uint_set_u64(&digits[0], '1'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&digits[1], '2'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&digits[2], '3'), UCSX_OK);
+    uint64_t parsed = 0;
+    CHECK_STATUS(ucsx_uts35_cldr_numbers_parse(digits, 3, &parsed), UCSX_OK);
+    CHECK_EQ_U64(parsed, 123);
+    CHECK(ucsx_uts35_cldr_numbers_is_digit(&digits[0]));
+    free_values(digits, 3);
+
+    ucsx_uint mixed[2];
+    init_values(mixed, 2);
+    CHECK_STATUS(ucsx_uint_set_u64(&mixed[0], '9'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&mixed[1], 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_uts35_cldr_numbers_parse(mixed, 2, &parsed), UCSX_ERR_OUT_OF_RANGE);
+    CHECK(!ucsx_uts35_cldr_numbers_is_digit(&mixed[1]));
+    free_values(mixed, 2);
+
+    /* Dates: pattern fields over UCS-X values. */
+    ucsx_uint pattern[5];
+    init_values(pattern, 5);
+    CHECK_STATUS(ucsx_uint_set_u64(&pattern[0], 'y'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&pattern[1], 'y'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&pattern[2], 'M'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&pattern[3], 'd'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&pattern[4], 0x110000), UCSX_OK);
+    ucsx_uts35_date_fields_t fields;
+    CHECK_STATUS(ucsx_uts35_cldr_dates_count_fields(pattern, 5, &fields),
+                 UCSX_ERR_OUT_OF_RANGE);
+    CHECK_STATUS(ucsx_uts35_cldr_dates_count_fields(pattern, 4, &fields), UCSX_OK);
+    CHECK_EQ_SIZE(fields.year, 1);
+    CHECK_EQ_SIZE(fields.month, 1);
+    CHECK_EQ_SIZE(fields.day, 1);
+    free_values(pattern, 5);
+
+    /* Collation: extended values sort after base text. */
+    ucsx_uint ca[1];
+    ucsx_uint cb[1];
+    init_values(ca, 1);
+    init_values(cb, 1);
+    CHECK_STATUS(ucsx_uint_set_u64(&ca[0], 'A'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&cb[0], 0x110000), UCSX_OK);
+    int cmp = 0;
+    CHECK_STATUS(ucsx_uts35_cldr_collation_compare(ca, 1, cb, 1, &cmp), UCSX_OK);
+    CHECK(cmp < 0);
+    free_values(ca, 1);
+    free_values(cb, 1);
+
+    /* ASCII identifiers: extended code points are rejected. */
+    ucsx_uint zone[2];
+    init_values(zone, 2);
+    CHECK_STATUS(ucsx_uint_set_u64(&zone[0], 'U'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&zone[1], 0x110000), UCSX_OK);
+    char zone_text[64];
+    CHECK_STATUS(ucsx_uts35_cldr_supplemental_zone_id(zone, 2, zone_text, sizeof zone_text),
+                 UCSX_ERR_OUT_OF_RANGE);
+    CHECK(ucsx_uts35_cldr_supplemental_day_period(12) != NULL);
+    CHECK(ucsx_uts35_cldr_supplemental_day_period_count() > 0);
+    free_values(zone, 2);
+
+    /* Message patterns: brace structure, extended literal text. */
+    ucsx_uint message[5];
+    init_values(message, 5);
+    CHECK_STATUS(ucsx_uint_set_u64(&message[0], 'x'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&message[1], '{'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&message[2], '0'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&message[3], '}'), UCSX_OK);
+    CHECK_STATUS(ucsx_uint_set_u64(&message[4], 0x110000), UCSX_OK);
+    ucsx_uts35_message_stats_t stats;
+    CHECK_STATUS(ucsx_uts35_cldr_messageformat_scan(message, 5, &stats), UCSX_OK);
+    CHECK_EQ_SIZE(stats.placeholders, 1);
+    CHECK_EQ_SIZE(stats.literal_values, 1);
+    CHECK_EQ_SIZE(stats.extended_values, 1);
+
+    /* Extended value inside a placeholder is invalid. */
+    CHECK_STATUS(ucsx_uint_set_u64(&message[2], 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_uts35_cldr_messageformat_scan(message, 5, &stats),
+                 UCSX_ERR_INVALID_SEQUENCE);
+    /* Unbalanced brace is invalid. */
+    CHECK_STATUS(ucsx_uint_set_u64(&message[2], '0'), UCSX_OK);
+    CHECK_STATUS(ucsx_uts35_cldr_messageformat_scan(message, 3, &stats),
+                 UCSX_ERR_INVALID_SEQUENCE);
+    free_values(message, 5);
+
+    /* Person names and weekdays: extended text never matches locale data. */
+    ucsx_uint name[1];
+    init_values(name, 1);
+    CHECK_STATUS(ucsx_uint_set_u64(&name[0], 0x110000), UCSX_OK);
+    CHECK(!ucsx_uts35_cldr_person_names_is_name("en", name, 1));
+    CHECK(!ucsx_uts35_cldr_general_is_weekday("en", name, 1));
+    free_values(name, 1);
 }
 
 /* ---- UTS #58 links ------------------------------------------------------ */
