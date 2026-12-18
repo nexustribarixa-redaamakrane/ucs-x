@@ -30,7 +30,8 @@ typedef enum ucsx_status {
     UCSX_ERR_LIMIT_EXCEEDED        = -7,
     UCSX_ERR_OVERFLOW              = -8,
     UCSX_ERR_ALLOCATION_FAILED     = -9,
-    UCSX_ERR_INTERNAL              = -10
+    UCSX_ERR_INTERNAL              = -10,
+    UCSX_ERR_UNSUPPORTED           = -11
 } ucsx_status_t;
 
 /** Stable human-readable name for a status code. */

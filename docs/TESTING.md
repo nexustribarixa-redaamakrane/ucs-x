@@ -33,9 +33,11 @@
 | `test_ucsx_codec` | tests/test_ucsx_codec.c | 239 | options, size probes, buffer edges, u64 overflow, streams, validate offsets |
 | `test_ucsx_vectors` | tests/test_ucsx_vectors.c | 4779 | 73 oracle vectors × 3 forms × space nesting + u64 API |
 | `test_ucsx_convert` | tests/test_ucsx_convert.c | 68 | U+ notation, form/space conversion, size probes, LE/BE serialization |
+| `test_ucsx_properties` | tests/test_ucsx_properties.c | 196 | UAX #44/#24 property view, UCS-X defaults, UTR #23 property model |
+| `test_ucsx_algorithms` | tests/test_ucsx_algorithms.c | 238 | UTR #17/#33, UAX #9/#14/#15/#29/#31, UTS #10/#18/#39/#55/#61 |
 | `test_ucsx_sdk` | tests/test_ucsx_sdk.c | 2535 | registry, codec/string APIs, profiles, transcoding, UCS-M byte identity |
 
-Total: **8,632 checks across 9 suites**.
+Total: **9,066 checks across 11 suites**.
 
 ## 3. Vector coverage
 

@@ -17,6 +17,23 @@
 #include "ucsx_convert.h"
 #include "ucsx_systems.h"
 
+/* UCS-X mirrors of the Unicode specification modules. */
+#include "uax/ucsx_uax9_bidi.h"
+#include "uax/ucsx_uax14_linebreak.h"
+#include "uax/ucsx_uax15_normalization.h"
+#include "uax/ucsx_uax24_script.h"
+#include "uax/ucsx_uax29_segmentation.h"
+#include "uax/ucsx_uax31_identifiers.h"
+#include "uax/ucsx_uax44_ucd.h"
+#include "uts/ucsx_uts10_collation.h"
+#include "uts/ucsx_uts18_regex.h"
+#include "uts/ucsx_uts39_security.h"
+#include "uts/ucsx_uts55_source_code.h"
+#include "uts/ucsx_uts61_set_notation.h"
+#include "utr/ucsx_utr17_encoding_model.h"
+#include "utr/ucsx_utr23_property_model.h"
+#include "utr/ucsx_utr33_conformance.h"
+
 #define UCSX_VERSION_MAJOR 1
 #define UCSX_VERSION_MINOR 0
 #define UCSX_VERSION_PATCH 0

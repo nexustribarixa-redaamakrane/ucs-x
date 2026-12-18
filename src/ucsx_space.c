@@ -1,5 +1,37 @@
 #include "ucsx/ucsx_space.h"
 
+#include "ucsx_internal.h"
+
+#include <stdlib.h>
+
+bool ucsx_internal_is_ucsm(const ucsx_uint* value, uint32_t* out_cp) {
+    if (!value) return false;
+    uint64_t small = 0;
+    if (ucsx_uint_to_u64(value, &small) != UCSX_OK) return false;
+    if (small > UCSX_UNICODE_MAX_CODE_POINT) return false;
+    if (out_cp) *out_cp = (uint32_t)small;
+    return true;
+}
+
+ucsx_status_t ucsx_internal_to_scalars(
+    const ucsx_uint* values,
+    size_t length,
+    uint32_t** out
+) {
+    if ((!values && length > 0) || !out) return UCSX_ERR_INVALID_ARGUMENT;
+    *out = NULL;
+    if (length == 0) return UCSX_OK;
+    if (length > SIZE_MAX / sizeof(uint32_t)) return UCSX_ERR_OVERFLOW;
+    uint32_t* arr = (uint32_t*)malloc(length * sizeof(uint32_t));
+    if (!arr) return UCSX_ERR_ALLOCATION_FAILED;
+    for (size_t i = 0; i < length; ++i) {
+        uint32_t cp = 0;
+        arr[i] = ucsx_internal_is_ucsm(&values[i], &cp) ? cp : 0x0041u;
+    }
+    *out = arr;
+    return UCSX_OK;
+}
+
 const char* ucsx_status_string(ucsx_status_t status) {
     switch (status) {
         case UCSX_OK:                      return "ok";
@@ -13,6 +45,7 @@ const char* ucsx_status_string(ucsx_status_t status) {
         case UCSX_ERR_OVERFLOW:             return "numeric overflow";
         case UCSX_ERR_ALLOCATION_FAILED:    return "memory allocation failed";
         case UCSX_ERR_INTERNAL:            return "internal error";
+        case UCSX_ERR_UNSUPPORTED:         return "unsupported operation";
         default:                           return "unknown status";
     }
 }

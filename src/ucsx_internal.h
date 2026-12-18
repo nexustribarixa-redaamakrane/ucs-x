@@ -33,4 +33,24 @@ ucsx_status_t ucsx_utf32_decode(const uint32_t* in, size_t len, size_t max_nud, 
 /** Replace @p out with @p value (transferring ownership); @p value becomes 0. */
 void ucsx_uint_move(ucsx_uint* out, ucsx_uint* value);
 
+/**
+ * True when @p value lies inside UCS-M (U+0000..U+10FFFF), so it can be
+ * handed to the SDK's 32-bit Unicode scalar APIs.  Optionally returns the
+ * value as a uint32_t.
+ */
+bool ucsx_internal_is_ucsm(const ucsx_uint* value, uint32_t* out_cp);
+
+/**
+ * Convert an array of UCS-X values to 32-bit scalars for the SDK's scalar
+ * algorithms.  Extended values are substituted with U+0041 ('A'), a plain
+ * left-to-right, non-pictographic starter with no combining class, which is
+ * exactly how UCS-X defines them for bidi, segmentation and identifier
+ * stability.  On success @p out receives a malloc'd array (free it).
+ */
+ucsx_status_t ucsx_internal_to_scalars(
+    const ucsx_uint* values,
+    size_t length,
+    uint32_t** out
+);
+
 #endif /* UCSX_INTERNAL_H */

@@ -21,10 +21,14 @@ Nine transformation formats are implemented: `UTF-G/E/∞-8`, `UTF-G/E/∞-16`,
 
 ## Status
 
-- C11 library, CLI, and automated test suite (9 suites, 8,632 checks).
+- C11 library, CLI, and automated test suite (11 suites, 9,066 checks).
 - All nine formats implemented with strict canonicality (shortest form,
   reserved-bit, length-storage and surrogate validation).
 - 15 extended encoding systems registered with Unicodoid.
+- UCS-X mirrors of the SDK's Unicode report modules (bidi, normalization,
+  segmentation, identifiers, properties, collation, regex, security, set
+  notation, source code, encoding/conformance models); see
+  `docs/UNICODE-MIRROR.md`.
 - Independent verification against the original authors' Perl converter.
 
 ## Layout

@@ -462,6 +462,7 @@ code. Conformance of a decoder requires that it accept exactly those codes.
 | `UCSX_ERR_OVERFLOW` | Value or size does not fit the target representation |
 | `UCSX_ERR_ALLOCATION_FAILED` | Memory allocation failure |
 | `UCSX_ERR_INTERNAL` | Unexpected internal/SDK failure |
+| `UCSX_ERR_UNSUPPORTED` | Required SDK facility or normalization form is unavailable |
 
 13.2 Decoders consume **zero** units on error and leave the output value
 unchanged. `validate` reports the unit offset of the start of the offending

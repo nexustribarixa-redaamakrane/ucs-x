@@ -33,6 +33,19 @@ add_library(ucsx STATIC
     src/ucsx_codec.c
     src/ucsx_convert.c
     src/ucsx_systems.c
+    src/ucsx_properties.c
+    src/ucsx_uax9_bidi.c
+    src/ucsx_uax14_linebreak.c
+    src/ucsx_uax15_normalization.c
+    src/ucsx_uax29_segmentation.c
+    src/ucsx_uax31_identifiers.c
+    src/ucsx_utr17_encoding_model.c
+    src/ucsx_utr33_conformance.c
+    src/ucsx_uts10_collation.c
+    src/ucsx_uts18_regex.c
+    src/ucsx_uts39_security.c
+    src/ucsx_uts55_source_code.c
+    src/ucsx_uts61_set_notation.c
 )
 add_library(UCSX::ucsx ALIAS ucsx)
 
@@ -69,6 +82,8 @@ if(UCSX_BUILD_TESTS)
     ucsx_add_test(test_ucsx_codec tests/test_ucsx_codec.c)
     ucsx_add_test(test_ucsx_vectors tests/test_ucsx_vectors.c)
     ucsx_add_test(test_ucsx_convert tests/test_ucsx_convert.c)
+    ucsx_add_test(test_ucsx_properties tests/test_ucsx_properties.c)
+    ucsx_add_test(test_ucsx_algorithms tests/test_ucsx_algorithms.c)
     ucsx_add_test(test_ucsx_sdk tests/test_ucsx_sdk.c)
 endif()
 

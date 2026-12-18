@@ -7,6 +7,7 @@ UCS-X is Extended Unicode, implemented on the Unicodoid SDK.
 | [SPECIFICATION.md](SPECIFICATION.md) | Modernized UCS-X specification: spaces, nine forms, conformance, security, architecture (Unicode 18.0.0 aligned) |
 | [ASSESSMENT.md](ASSESSMENT.md) | Technical assessment of the original 2007-2012 proposal: strengths, defects, outdated assumptions |
 | [INTEGRATION.md](INTEGRATION.md) | Unicodoid integration architecture: layering, fifteen systems, profiles, transcoding |
+| [UNICODE-MIRROR.md](UNICODE-MIRROR.md) | Disposition of every Unicode technical report covered by the SDK, mirrored in UCS-X |
 | [DIFFERENCES.md](DIFFERENCES.md) | Original proposal vs. modernized revival, item by item with reasons |
 | [TESTING.md](TESTING.md) | Test methodology, suites, oracle generation, sanitizer and differential results |
 
