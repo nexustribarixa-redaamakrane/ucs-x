@@ -1,0 +1,21 @@
+# UCS-X Documentation
+
+UCS-X is Extended Unicode, implemented on the Unicodoid SDK.
+
+| Document | Contents |
+| --- | --- |
+| [SPECIFICATION.md](SPECIFICATION.md) | Modernized UCS-X specification: spaces, nine forms, conformance, security, architecture (Unicode 18.0.0 aligned) |
+| [ASSESSMENT.md](ASSESSMENT.md) | Technical assessment of the original 2007-2012 proposal: strengths, defects, outdated assumptions |
+| [INTEGRATION.md](INTEGRATION.md) | Unicodoid integration architecture: layering, fifteen systems, profiles, transcoding |
+| [DIFFERENCES.md](DIFFERENCES.md) | Original proposal vs. modernized revival, item by item with reasons |
+| [TESTING.md](TESTING.md) | Test methodology, suites, oracle generation, sanitizer and differential results |
+
+The public C headers are under `include/ucsx/`:
+
+- `ucsx_types.h` - status codes and fundamental constants
+- `ucsx_uint.h` - arbitrary-precision values for UCS-∞
+- `ucsx_space.h` - UCS-M / UCS-G / UCS-E / UCS-∞ models
+- `ucsx_codec.h` - encode/decode/validate across the nine forms
+- `ucsx_convert.h` - U+ notation, form conversion, byte-order helpers
+- `ucsx_systems.h` - the fifteen Unicodoid encoding systems
+- `ucsx.h` - umbrella header

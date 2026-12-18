@@ -1,0 +1,15 @@
+# Build output
+build/
+*.o
+*.obj
+*.exe
+*.a
+*.lib
+
+# Vendored SDK checkout (not part of this repository)
+sdk/
+
+# Editor / OS noise
+.vscode/
+.DS_Store
+Thumbs.db
