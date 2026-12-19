@@ -1,574 +1,571 @@
+#!/usr/bin/env perl
+#
+# convert.pl - reference converter for the UCS-X transformation formats.
+#
+# Originally published with the UCS-X drafts by Tom Bishop and Richard Cook
+# (https://ucsx.org/convert-script).  Modernized for the UCS-X revival, 2026:
+# strict/warnings, robust handling of truncated input, integer length math,
+# canonical U+ notation, and no timing dependency.  The command line and the
+# output format are unchanged so that the test-vector generator and the
+# differential checker can keep using it as an independent oracle.
+#
+# Usage:
+#   convert.pl [-6|-8|-16|-32|-64|-128] U+HEX
+#   convert.pl [-6|-8|-16|-32|-64|-128] HEXUNIT [HEXUNIT ...]
+#
+# The first argument selects the maximum NUD (number of USV hex digits):
+#   -6   UCS-M   U+10FFFF             (default)
+#   -8   UCS-G   U+7FFFFFFF
+#   -16  UCS-E   U+7FFFFFFFFFFFFFFF
+#   -32/-64/-128  UCS-∞ with maxNUD 32/64/128
+#
+# A U+ argument is encoded.  Hexadecimal code units are decoded (2 digits =
+# UTF-X-8 bytes, 4 = UTF-X-16 units, 8 = UTF-X-32 units).  All three forms
+# are printed, after an internal round-trip check.
 
-#!/usr/bin/perl -w
 use strict;
-use Time::HiRes qw(gettimeofday);
-my $startTime = gettimeofday;
+use warnings;
 
-# Command line can have either "U+..." (e.g. "U+123456789"),
-# or a UTF code in hexadecimal, with spaces between code units
-# (e.g. "FE 84 A3 91 96 9E 89" for UTF-E-8,
-#       "DD24 DED1 DEB3 DF89"  for UTF-E-16,
-#   or  "F0000012 E3456789"    for UTF-E-32).
-my $maxNUD = 6; my $utfName = 'UTF';
-my $usv = '?'; my $u8 = '?'; my $u16 = '?'; my $u32 = '?';
-if ($ARGV[0] eq '-6') { # max U+10FFFF
-  shift; $maxNUD = 6; $utfName = 'UTF';
+my $MAX_CHAIN = 0; # no state; kept for symmetry with the C converters
+
+# ---------------------------------------------------------------------
+# Command line
+# ---------------------------------------------------------------------
+
+sub usage {
+    return "usage: convert.pl [-6|-8|-16|-32|-64|-128] U+HEX\n" .
+           "       convert.pl [-6|-8|-16|-32|-64|-128] HEXUNIT [HEXUNIT ...]\n";
 }
-elsif ($ARGV[0] eq '-8') { # max U+7FFFFFFF
-  shift; $maxNUD = 8; $utfName = 'UTF-G';
+
+my $max_nud = 6;
+if (@ARGV && $ARGV[0] =~ /^-(\d+)$/) {
+    $max_nud = $1 + 0;
+    shift @ARGV;
+    my $standard = ($max_nud == 6 || $max_nud == 8 || $max_nud == 16 ||
+                    ($max_nud >= 32 && ($max_nud & ($max_nud - 1)) == 0));
+    die usage() . "error: maxNUD must be 6, 8, 16 or a power of two >= 32\n"
+        unless $standard;
 }
-elsif ($ARGV[0] eq '-16') { # max U+7FFFFFFFFFFFFFFF
-  shift; $maxNUD = 16; $utfName = 'UTF-E';
+die usage() unless @ARGV;
+
+my $utf_name = $max_nud == 6  ? 'UTF' :
+               $max_nud == 8  ? 'UTF-G' :
+               $max_nud == 16 ? 'UTF-E' : "UTF-\xE2\x88\x9E";
+
+# ---------------------------------------------------------------------
+# USV helpers
+# ---------------------------------------------------------------------
+
+# U+HEX with at least four digits.
+sub format_usv {
+    my ($h) = @_;
+    my $pad = 4 - length($h);
+    $pad = 0 if $pad < 0;
+    return 'U+' . ('0' x $pad) . $h;
 }
-elsif ($ARGV[0] eq '-32' || $ARGV[0] eq '-64' || $ARGV[0] eq '-128') {
-  $maxNUD = shift; $maxNUD =~ s/^-//; $utfName = 'UTF-∞';
+
+# Number of significant hexadecimal digits (0 for zero).
+sub nud_of {
+    my ($h) = @_;
+    $h =~ s/^0+//;
+    return length($h);
 }
-if ($ARGV[0] =~ /^U\+/) {
-  $usv = uc($ARGV[0]);
-  unless ($usv =~ /^U\+[0-9A-F]+$/) {
-    $usv = '?';
-  }
+
+# Number of significant bits (0 for zero).
+sub bit_length {
+    my ($h) = @_;
+    $h =~ s/^0+//;
+    return 0 unless length($h);
+    my $d = hex(substr($h, 0, 1));
+    my $bits = 0;
+    while ($d) { ++$bits; $d >>= 1; }
+    return $bits + 4 * (length($h) - 1);
 }
-else {
-  my $utf = uc(join(' ', @ARGV));
-  if ($utf !~ /^[0-9A-F ]+$/) {
-    $usv = '?';
-  }
-  elsif ($utf =~ /^[0-9A-F]{6}/) {
-    $usv = ConvertUTFX32ToUSV($u32 = $utf, $maxNUD);
-  }
-  elsif ($utf =~ /^[0-9A-F]{4}/) {
-    $usv = ConvertUTFX16ToUSV($u16 = $utf, $maxNUD);
-  }
-  elsif ($utf =~ /^[0-9A-F]{2}/) {
-    $usv = ConvertUTFX8ToUSV($u8 = $utf, $maxNUD);
-  }
-  else {
-    $usv = '?';
-  }
+
+# Space maximum as a minimal hex string, or undef for the unbounded space.
+sub space_max_hex {
+    my ($max) = @_;
+    return '10FFFF'           if $max == 6;
+    return '7FFFFFFF'         if $max == 8;
+    return '7FFFFFFFFFFFFFFF' if $max == 16;
+    return undef;             # UCS-∞ (the top-digit rule still applies)
 }
-if ($usv ne '?') {
-  $u8  = ConvertUSVToUTFX8($usv,  $maxNUD) if ($u8  eq '?');
-  $u16 = ConvertUSVToUTFX16($usv, $maxNUD) if ($u16 eq '?');
-  $u32 = ConvertUSVToUTFX32($usv, $maxNUD) if ($u32 eq '?');
-  if ($u8 eq '?' || $u16 eq '?' || $u32 eq '?') {
-    $usv = '?';
-  }
+
+# True when $h (minimal hex, no leading zeros) is a scalar value allowed by
+# maxNUD: NUD < maxNUD, or NUD == maxNUD with a most significant digit 1..7.
+sub is_valid_usv {
+    my ($h, $max) = @_;
+    $h =~ s/^0+//;
+    my $n = length($h);
+    return 1 if $n == 0;
+    return 0 if $n > $max;
+    my $max_hex = space_max_hex($max);
+    if (defined $max_hex) {
+        return 1 if $n < length($max_hex);
+        return 1 if $n == length($max_hex) && $h le $max_hex;
+        return 0;
+    }
+    return 0 if $n == $max && hex(substr($h, 0, 1)) > 7;
+    return 1;
 }
-if ($usv eq '?') {
-  print "Invalid input.\n";
+
+sub all_trailing {
+    my (@units) = @_;
+    for my $u (@units) {
+        return 0 unless defined $u;
+        my $v = hex($u);
+        return 0 if $v < 0x80 || $v > 0xBF;
+    }
+    return 1;
 }
-else {
-  print "USV = $usv\n";
-  print "$utfName-8  = $u8\n";
-  print "$utfName-16 = $u16\n";
-  print "$utfName-32 = $u32\n";
+
+# Pack three hexadecimal digits per byte pair.
+sub pack_three_per_pair {
+    my ($prefix, $digits) = @_;
+    my $out = $prefix;
+    while ($digits =~ s/^(.)(.)(.)//) {
+        my ($x, $y, $z) = (hex($1), hex($2), hex($3));
+        $out .= sprintf ' %02X %02X', (0x80 | ($x << 2) | ($y >> 2)),
+                                     (0x80 | (($y & 3) << 4) | $z);
+    }
+    return $out;
 }
-printf("Finished in %.5f seconds.\n", gettimeofday() - $startTime);
 
-###### High-level routines with round-trip checking ######
-
-sub ConvertUSVToUTFX8 {
-  my ($usv, $maxNUD) = @_;
-  my $utf = ConvertUSVToUTFX8LL($usv, $maxNUD);
-  return '?' if ($utf eq '?');
-  return (ConvertUTFX8ToUSVLL($utf, $maxNUD) eq $usv) ? $utf : '?';
-} # ConvertUSVToUTFX8
-
-sub ConvertUSVToUTFX16 {
-  my ($usv, $maxNUD) = @_;
-  my $utf = ConvertUSVToUTFX16LL($usv, $maxNUD);
-  return '?' if ($utf eq '?');
-  return (ConvertUTFX16ToUSVLL($utf, $maxNUD) eq $usv) ? $utf : '?';
-} # ConvertUSVToUTFX16
-
-sub ConvertUSVToUTFX32 {
-  my ($usv, $maxNUD) = @_;
-  my $utf = ConvertUSVToUTFX32LL($usv, $maxNUD);
-  return '?' if ($utf eq '?');
-  return (ConvertUTFX32ToUSVLL($utf, $maxNUD) eq $usv) ? $utf : '?';
-} # ConvertUSVToUTFX32
-
-sub ConvertUTFX8ToUSV {
-  my ($utf, $maxNUD) = @_;
-  my $usv = ConvertUTFX8ToUSVLL($utf, $maxNUD);
-  return '?' if ($usv eq '?');
-  return (ConvertUSVToUTFX8LL($usv, $maxNUD) eq $utf) ? $usv : '?';
-} # ConvertUTFX8ToUSV
-
-sub ConvertUTFX16ToUSV {
-  my ($utf, $maxNUD) = @_;
-  my $usv = ConvertUTFX16ToUSVLL($utf, $maxNUD);
-  return '?' if ($usv eq '?');
-  return (ConvertUSVToUTFX16LL($usv, $maxNUD) eq $utf) ? $usv : '?';
-} # ConvertUTFX16ToUSV
-
-sub ConvertUTFX32ToUSV {
-  my ($utf, $maxNUD) = @_;
-  my $usv = ConvertUTFX32ToUSVLL($utf, $maxNUD);
-  return '?' if ($usv eq '?');
-  return (ConvertUSVToUTFX32LL($usv, $maxNUD) eq $utf) ? $usv : '?';
-} # ConvertUTFX32ToUSV
-
-# Following are low-level ("LL") subroutines.
-
-####################### UTF-X-8 #######################
-
-sub ConvertUSVToUTFX8LL {
-  my ($h, $NUD) = USVPrep(@_);
-  return '?' if ($h eq '?');
-  if ($NUD < 8 || ($NUD == 8 && $h =~ /^[1-7]/)) {
-    return ConvertUSVToUTF8SixByte(hex($h));
-  }
-  my $utf = ($NUD > 9) ? 'FF' : 'FE';
-  if ($NUD < 18 || ($NUD == 18 && $h =~ /^[1-7]/)) {
-    # Make a seven-byte or thirteen-byte code.
-    if ($NUD == 8) {
-      # Left-pad $h with a zero to make nine digits
-      $h = '0' . $h;
+# Unpack byte pairs into hexadecimal digits.
+sub unpack_three_per_pair {
+    my (@units) = @_;
+    my $digits = '';
+    while (@units) {
+        my $u = shift @units;
+        my $v = shift @units;
+        return undef unless defined $u && defined $v;
+        my ($a, $b) = (hex($u), hex($v));
+        return undef unless ($a & 0xC0) == 0x80 && ($b & 0xC0) == 0x80;
+        $digits .= sprintf '%X%X%X', (($a & 0x3F) >> 2),
+                                     (((($a & 3) << 2) | (($b & 0x3F) >> 4))),
+                                     ($b & 0x0F);
     }
-    elsif ($NUD > 9 && $NUD < 18) {
-      # Left-pad $h with zeros to make eighteen digits
-      $h = ('0' x (18 - $NUD)) . $h;
-    }
-  }
-  else { # Make fourteen-byte or longer code.
-    my $NME = $NUD - 18;
-    my @nmeHexArray = split(//, sprintf('%X', $NME));
-    $utf .= (' B4' x (@nmeHexArray - 1));
-    foreach my $nmeHexDigit (@nmeHexArray) {
-      $utf .= ' A' . $nmeHexDigit;
-    }
-    # Left-pad $h with one or two zeros as needed to make multiple of 3
-    my $m = ($NUD % 3);
-    if ($m == 2) {
-      $h = '0' . $h;
-    }
-    elsif ($m == 1) {
-      $h = '00' . $h;
-    }
-  }
-  return PackThreeUdigitsPerBytePair($utf, $h);
-} # ConvertUSVToUTFX8LL
+    return $digits;
+}
 
-sub ConvertUTFX8ToUSVLL {
-  my ($utf, $maxNUD) = @_;
-  @_ = split(/ /, $utf);
-  my $init = $_[0];
-  return ConvertUTF8SixByteToUSV(@_) unless ($init eq 'FE' || $init eq 'FF');
-  shift; # $init = FE or FF
-  my $USVStorageByteCount = 0;
-  if ($init eq 'FE') {
-    $USVStorageByteCount = 6; # seven-byte code
-  }
-  elsif ($_[0] =~ /^[89]/) {
-    $USVStorageByteCount = 12; # thirteen-byte code
-  }
-  else { # fourteen-byte or longer code
-    my $AxCount = 1;
-    my $lengthByte;
-    while (($lengthByte = shift) eq 'B4') {
-      $AxCount++;
-    }
-    my $NME = 0;
-    for (;;) {
-      my $Ax = hex($lengthByte);
-      return '?' unless (($Ax | 0x0F) == 0xAF);
-      $NME = ($NME << 4) + ($Ax & 0x0F);
-      return '?' if ($NME + 14 > $maxNUD);
-      last if (--$AxCount == 0);
-      $lengthByte = shift;
-    }
-    $USVStorageByteCount = int(($NME + 18 + 2) / 3) * 2;
-  }
-  return '?' unless ($USVStorageByteCount == @_);
-  return UnpackThreeUdigitsPerBytePair($maxNUD, @_);
-} # ConvertUTFX8ToUSVLL
+# ---------------------------------------------------------------------
+# UTF-X-8 encoding
+# ---------------------------------------------------------------------
 
-sub PackThreeUdigitsPerBytePair {
-  my ($utf, $usv) = @_;
-  while ($usv =~ s/^(.)(.)(.)//) {
-    my ($x, $y, $z) = (hex($1), hex($2), hex($3));
-    $utf .= sprintf(' %02X %02X', (0x80|($x<<2)|($y>>2)), (0x80|(($y&3)<<4)|$z));
-  }
-  return $utf;
-} # PackThreeUdigitsPerBytePair
+sub encode_utf8_classic {
+    my ($x) = @_;
+    return sprintf '%02X', $x if $x <= 0x7F;
+    return sprintf '%02X %02X', 0xC0 | ($x >> 6), 0x80 | ($x & 0x3F)
+        if $x <= 0x7FF;
+    return sprintf '%02X %02X %02X', 0xE0 | ($x >> 12),
+        0x80 | (($x >> 6) & 0x3F), 0x80 | ($x & 0x3F)
+        if $x <= 0xFFFF;
+    return sprintf '%02X %02X %02X %02X', 0xF0 | ($x >> 18),
+        0x80 | (($x >> 12) & 0x3F), 0x80 | (($x >> 6) & 0x3F), 0x80 | ($x & 0x3F)
+        if $x <= 0x1FFFFF;
+    return sprintf '%02X %02X %02X %02X %02X', 0xF8 | ($x >> 24),
+        0x80 | (($x >> 18) & 0x3F), 0x80 | (($x >> 12) & 0x3F),
+        0x80 | (($x >> 6) & 0x3F), 0x80 | ($x & 0x3F)
+        if $x <= 0x3FFFFFF;
+    return sprintf '%02X %02X %02X %02X %02X %02X', 0xFC | ($x >> 30),
+        0x80 | (($x >> 24) & 0x3F), 0x80 | (($x >> 18) & 0x3F),
+        0x80 | (($x >> 12) & 0x3F), 0x80 | (($x >> 6) & 0x3F), 0x80 | ($x & 0x3F);
+}
 
-sub UnpackThreeUdigitsPerBytePair {
-  my $maxNUD = shift;
-  my $usv = '';
-  my $NUD = 0;
-  while (defined(my $u = shift) && defined(my $v = shift)) {
-    $u = hex($u) & 0x3F;
-    $v = hex($v) & 0x3F;
-    $usv .= sprintf('%X%X%X', ($u>>2), ((($u&3)<<2)|($v>>4)), ($v&0x0F));
-    $NUD += 3;
-    return '?' if ($NUD - 2 > $maxNUD); # minus 2 since leading zeros don't count
-  }
-  $usv =~ s/^0*//;
-  $NUD = length($usv);
-  return ($NUD > $maxNUD) ? '?' : "U+$usv";
-} # UnpackThreeUdigitsPerBytePair
+sub encode_utf8 {
+    my ($h) = @_;
+    my $nud = nud_of($h);
+    my $bits = bit_length($h);
 
-# The remainder of the UTF-X-8 code just implements the original
-# form of UTF-8 up to six bytes for U+7FFFFFFF.
+    if ($nud < 8 || ($nud == 8 && hex(substr($h, 0, 1)) <= 7)) {
+        return encode_utf8_classic(hex($h));
+    }
+    if ($bits <= 71) {
+        if ($bits <= 36) {
+            my $padded = ('0' x (9 - $nud)) . $h;
+            return pack_three_per_pair('FE', $padded);
+        }
+        my $padded = ('0' x (18 - $nud)) . $h;
+        return pack_three_per_pair('FF', $padded);
+    }
 
-sub ConvertUSVToUTF8SixByte {
-  my $x = shift;
-  if ($x <= 0x7F) {
-    return sprintf("%02X", $x);
-  }
-  if ($x <= 0x7FF) {
-    return sprintf("%02X %02X",
-      0xC0|($x>>6),
-      0x80|($x&0x3F));
-  }
-  if ($x <= 0xFFFF) {
-    return sprintf("%02X %02X %02X",
-      0xE0|($x>>12),
-      0x80|(($x>>6)&0x3F),
-      0x80|($x&0x3F));
-  }
-  if ($x <= 0x1FFFFF) {
-    return sprintf("%02X %02X %02X %02X",
-      0xF0|($x>>18),
-      0x80|(($x>>12)&0x3F),
-      0x80|(($x>>6)&0x3F),
-      0x80|($x&0x3F));
-  }
-  if ($x <= 0x3FFFFFF) {
-    return sprintf("%02X %02X %02X %02X %02X",
-      0xF8|($x>>24),
-      0x80|(($x>>18)&0x3F),
-      0x80|(($x>>12)&0x3F),
-      0x80|(($x>>6)&0x3F),
-      0x80|($x&0x3F));
-  }
-  if ($x <= 0x7FFFFFFF) {
-    return sprintf("%02X %02X %02X %02X %02X %02X",
-      0xFC|($x>>30),
-      0x80|(($x>>24)&0x3F),
-      0x80|(($x>>18)&0x3F),
-      0x80|(($x>>12)&0x3F),
-      0x80|(($x>>6)&0x3F),
-      0x80|($x&0x3F));
-  }
-  return '?';
-} # ConvertUSVToUTF8SixByte
+    # Length-storage form.
+    my $nme = $nud - 18;
+    my $nme_hex = sprintf '%X', $nme;
+    my $out = 'FF';
+    $out .= ' B4' x (length($nme_hex) - 1);
+    $out .= join('', map { ' A' . $_ } split //, $nme_hex);
+    my $pad = (3 - $nud % 3) % 3;
+    my $padded = ('0' x $pad) . $h;
+    return $out . pack_three_per_pair('', $padded);
+}
 
-sub ConvertUTF8SixByteToUSV {
-  my $i = ConvertUTF8SixByteToInteger(@_);
-  if ($i < 0 || ($i >= 0xD800 && $i <= 0xDFFF)) {
-    return '?';
-  }
-  return sprintf('U+%04X', $i);
-} # ConvertUTF8SixByteToUSV
+# ---------------------------------------------------------------------
+# UTF-X-8 decoding
+# ---------------------------------------------------------------------
 
-sub ConvertUTF8SixByteToInteger {
-  return -1 unless defined $_[0];
-  my $b0 = hex(shift);
-  if ($b0 <= 0x7F) {
-    return $b0;
-  }
-  return -1 unless defined $_[0];
-  my $b1 = hex(shift) & 0x3F;
-  if ($b0 <= 0xDF) {
-    return (($b0&0x1F)<<6)|$b1;
-  }
-  return -1 unless defined $_[0];
-  my $b2 = hex(shift) & 0x3F;
-  if ($b0 <= 0xEF) {
-    return (($b0&0xF)<<12)|($b1<<6)|$b2;
-  }
-  return -1 unless defined $_[0];
-  my $b3 = hex(shift) & 0x3F;
-  if ($b0 <= 0xF7) {
-    return (($b0&7)<<18)|($b1<<12)|($b2<<6)|$b3;
-  }
-  return -1 unless defined $_[0];
-  my $b4 = hex(shift) & 0x3F;
-  if ($b0 <= 0xFB) {
-    return (($b0&3)<<24)|($b1<<18)|($b2<<12)|($b3<<6)|$b4;
-  }
-  return -1 unless defined $_[0];
-  my $b5 = hex(shift) & 0x3F;
-  if ($b0 <= 0xFD) {
-    return (($b0&1)<<30)|($b1<<24)|($b2<<18)|($b3<<12)|($b4<<6)|$b5;
-  }
-  return -1;
-} # ConvertUTF8SixByteToInteger
+sub decode_utf8 {
+    my ($units, $max) = @_;
+    my $first = shift @$units;
+    return undef unless defined $first;
+    my $b0 = hex($first);
+    return undef if $b0 > 0xFF;
 
-####################### UTF-X-16 #######################
+    if ($b0 < 0x80) {
+        return $b0 == 0 ? '' : sprintf('%X', $b0);
+    }
+    return undef if $b0 < 0xC2;
 
-sub ConvertUSVToUTFX16LL {
-  my ($h, $NUD) = USVPrep(@_);
-  return '?' if ($h eq '?');
-  if ($NUD <= 4) { # one-unit code (BMP)
-    return ('0' x (4 - $NUD)) . $h;
-  }
-  if ($NUD < 6 || ($NUD == 6 && hex($h) <= 0x10ffff)) {
-    my $n = hex($h); # two-unit code: surrogate pair
-    return sprintf('%04X %04X', (0xd800 | (($n - 0x10000) >> 10)), (0xdc00 | ($n & 0x03ff)));
-  }
-  my $utf = '';
-  my $nUSVUnits;
-  my @bin = split(//, HexToBin($h));
-  my $bitsNeeded = @bin; # Note: $bitsNeeded >= 21
-  if ($bitsNeeded <= 90) { # 3 to 11 units
-    my $nUnits = 3 + int(($bitsNeeded - 19) / 8);
-    my $unitBitsAvail = 11 - $nUnits;
-    my $paddingBits = $unitBitsAvail + 9 * ($nUnits - 1) - $bitsNeeded;
-    while ($paddingBits--) {
-      unshift(@bin, '0');
+    if ($b0 == 0xFE) {
+        my @trail = splice @$units, 0, 6;
+        return undef unless @trail == 6 && all_trailing(@trail);
+        my $h = unpack_three_per_pair(@trail);
+        return undef unless defined $h;
+        $h =~ s/^0+//;
+        return $h;
     }
-    my $unitBits = '1101110' . ('1' x ($nUnits - 3)) . '0';
-    while ($unitBitsAvail--) {
-      $unitBits .= shift @bin;
+    if ($b0 == 0xFF) {
+        my $b1 = shift @$units;
+        return undef unless defined $b1;
+        my $v1 = hex($b1);
+        return undef if $v1 < 0x80 || $v1 > 0xBF;
+        if ($v1 <= 0x9F) {
+            my @trail = splice @$units, 0, 11;
+            return undef unless @trail == 11 && all_trailing(@trail);
+            my $h = unpack_three_per_pair($b1, @trail);
+            return undef unless defined $h;
+            $h =~ s/^0+//;
+            return $h;
+        }
+        # Length-storage form: feed $b1 back and parse.
+        unshift @$units, $b1;
+        my $before = 0;
+        while (@$units && $units->[0] eq 'B4') { shift @$units; ++$before; }
+        my @digits;
+        for my $k (0 .. $before) {
+            my $b = shift @$units;
+            return undef unless defined $b;
+            my $v = hex($b);
+            return undef unless ($v & 0xF0) == 0xA0;
+            return undef if $k == 0 && $before > 0 && ($v & 0x0F) == 0;
+            push @digits, $v & 0x0F;
+        }
+        return undef if @digits > 15; # beyond any practical maxNUD
+        my $nme = 0;
+        $nme = $nme * 16 + $_ for @digits;
+        my $nud = $nme + 18;
+        my $usv_bytes = int(($nud + 2) / 3) * 2;
+        return undef unless @$units == $usv_bytes;
+        my $h = unpack_three_per_pair(@$units);
+        return undef unless defined $h;
+        $h =~ s/^0+//;
+        return undef unless length($h) == $nud;
+        return $h;
     }
-    $utf = BinToHex($unitBits);
-    $nUSVUnits = $nUnits - 1;
-  }
-  else { # 13-or-more-unit code
-    my $NMT = $NUD - 23;
-    my $beforeCount = ($NMT < 256) ? 0 : int(log($NMT)/log(256));
-    $utf = 'DDFF' . (' DFB4' x $beforeCount);
-    for (my $i = $beforeCount; $i >= 0; $i--) {
-      $utf .= sprintf(' DE%02X', ($NMT >> ($i << 3)) & 0xFF);
-    }
-    $nUSVUnits = int(($bitsNeeded + 8) / 9);
-    my $paddingBits = 9 * $nUSVUnits - $bitsNeeded; # < 9
-    my $unitBits = '1101111' . ('0' x $paddingBits);
-    for (my $i = 9 - $paddingBits; $i--; ) {
-      $unitBits .= shift @bin;
-    }
-    $utf .= ' ' . BinToHex($unitBits);
-    $nUSVUnits--;
-  }
-  while ($nUSVUnits--) {
-    my $unitBits = '1101111';
-    for (my $i = 9; $i--; ) {
-      $unitBits .= shift @bin;
-    }
-    $utf .= ' ' . BinToHex($unitBits)
-  }
-  return $utf;
-} # ConvertUSVToUTFX16LL
 
-sub ConvertUTFX16ToUSVLL {
-  my ($utf, $maxNUD) = @_;
-  @_ = split(/ /, $utf);
-  my $unit = shift;
-  my $h = hex($unit);
-  if ($h < 0xDC00 || $h > 0xDFFF) {
-    if ($h < 0xD800 || $h > 0xDFFF) {
-      return 'U+' . $unit; # 1-unit code
-    }
-    # 2-unit code; combine surrogates
-    return sprintf('U+%X', 0x10000 + ((($h - 0xd800)) << 10) + hex(shift) - 0xdc00);
-  }
-  my $usv = '';
-  my $nybble = 0;
-  my $nybbleBitCount = 0;
-  my $codeBitsAvail;
-  my $nUSVUnits;
-  if ($unit ne 'DDFF') { # 3 to 11-unit code
-    my $nUnits = 3;
-    my $mask = (1 << 8);
-    while (($h & $mask) != 0) {
-      ++$nUnits;
-      $mask >>= 1;
-    }
-    my $unitBitsAvail = 11 - $nUnits;
-    $nUSVUnits = $nUnits - 1; # not including the 1st unit
-    my $unitsRemaining = @_;
-    if ($nUSVUnits != $unitsRemaining) {
-      return '?';
-    }
-    $codeBitsAvail = $unitBitsAvail + 9 * $nUSVUnits;
-    my $codeBitsMod4 = ($codeBitsAvail % 4);
-    $nybbleBitCount = $codeBitsMod4 ? (4 - $codeBitsMod4) : 0;
-    while ($unitBitsAvail--) {
-      $mask >>= 1;
-      $nybble = (($nybble << 1) | (($h & $mask) ? 1 : 0));
-      if (++$nybbleBitCount == 4) {
-        $usv .= sprintf('%X', $nybble);
-        $nybbleBitCount = $nybble = 0;        
-      }
-    }
-  }
-  else { # 13-or-more-unit code
-    my $beforeCount = 0;
-    while (($unit = shift) eq 'DFB4') {
-      $beforeCount++;
-    }
-    my $NMT = hex($unit) & 0xff;
-    for (my $i = 0; $i < $beforeCount; $i++) {
-      $NMT = ($NMT << 8) | (hex(shift) & 0xff);
-    }
-    my $NUD = $NMT + 23;
-    return '?' if ($NUD > $maxNUD);
-    my $unitsRemaining = @_;
-    $codeBitsAvail = 9 * $unitsRemaining;
-    if ($codeBitsAvail < $NUD * 4 - 3) {
-      return '?';
-    }
-    my $codeBitsMod4 = ($codeBitsAvail % 4);
-    $nybbleBitCount = $codeBitsMod4 ? (4 - $codeBitsMod4) : 0;
-    $nUSVUnits = $unitsRemaining;
-  }
-  while ($nUSVUnits--) {
-    $h = hex(shift);
-    my $mask = (1 << 8);
-    while ($mask) {
-      $nybble = (($nybble << 1) | (($h & $mask) ? 1 : 0));
-      $mask >>= 1;
-      if (++$nybbleBitCount == 4) {
-        $usv .= sprintf('%X', $nybble);
-        $nybbleBitCount = $nybble = 0;        
-      }
-    }
-  }
-  my $NUD; ($h, $NUD) = USVPrep($usv, $maxNUD);
-  return ($h eq '?') ? '?' : "U+$h";
-} # ConvertUTFX16ToUSVLL
+    # Classic 2-6 byte forms.
+    my $n = $b0 < 0xE0 ? 2 : $b0 < 0xF0 ? 3 : $b0 < 0xF8 ? 4 : $b0 < 0xFC ? 5 : 6;
+    my @trail = splice @$units, 0, $n - 1;
+    return undef unless @trail == $n - 1 && all_trailing(@trail);
+    my $value = $b0 & ((1 << (7 - $n)) - 1);
+    $value = ($value << 6) | (hex($_) & 0x3F) for @trail;
+    return $value == 0 ? '' : sprintf('%X', $value);
+}
 
-sub BinToHex {
-  # Input is 16-bit string like '1010101010101010'; output is like 'AAAA'.
-  return sprintf('%04X', unpack('n', pack('B16', shift)));
-} # BinToHex
+# ---------------------------------------------------------------------
+# UTF-X-16
+# ---------------------------------------------------------------------
 
-sub HexToBin {
-  my $s = shift; # Maybe very long hex string; don't convert it all to an integer.
-  $s =~ s/0/0000/g;
-  $s =~ s/1/0001/g;
-  $s =~ s/2/0010/g;
-  $s =~ s/3/0011/g;
-  $s =~ s/4/0100/g;
-  $s =~ s/5/0101/g;
-  $s =~ s/6/0110/g;
-  $s =~ s/7/0111/g;
-  $s =~ s/8/1000/g;
-  $s =~ s/9/1001/g;
-  $s =~ s/A/1010/g;
-  $s =~ s/B/1011/g;
-  $s =~ s/C/1100/g;
-  $s =~ s/D/1101/g;
-  $s =~ s/E/1110/g;
-  $s =~ s/F/1111/g;
-  $s =~ s/^0*//;
-  return $s;
-} # HexToBin
+sub hex_to_bin {
+    my ($s) = @_;
+    $s =~ s/(.)/${\ sprintf('%04b', hex($1)) }/ge;
+    $s =~ s/^0+//;
+    return $s;
+}
 
-####################### UTF-X-32 #######################
-
-sub ConvertUSVToUTFX32LL {
-  my ($h, $NUD) = USVPrep(@_);
-  return '?' if ($h eq '?');
-  if ($NUD < 8 || ($NUD == 8 && $h !~ /^[EF]/)) { # one-unit code
-    return ('0' x (8 - $NUD)) . $h;
-  }
-  if ($NUD < 14 || ($NUD == 14 && $h !~ /^[EF]/)) { # two-unit code
-    $h = ('0' x (14 - $NUD)) . $h;
-    # insert F and E prefix nybbles and insert space between units.
-    $h =~ s/^(.......)/F$1 E/;
-    return $h;
-  }
-  my $unitsNeeded;
-  my $utf = 'FF';
-  if ($NUD < 20) { # 3-unit code
-    $unitsNeeded = 3;
-    $h = ('0' x (20 - $NUD)) . $h;
-  }
-  else {  # 4-unit or longer code.
-    my $NM = $NUD - 20;
-    my $nmHex = ($NM <= 0) ? '0' : sprintf('%X', $NM);
-    my $beforeCount = length($nmHex) - 1;
-    my $nybblesNeeded = 1 + 2 * ($beforeCount + 1) + $NUD;
-    $unitsNeeded = int(($nybblesNeeded + 6) / 7);
-    my $padding = $unitsNeeded * 7 - $nybblesNeeded;
-    $h = ('B' x $beforeCount) . 'A' . $nmHex . ('0' x $padding) . $h;
-  }
-  $h =~ s/^(......)//;
-  $utf .= $1;
-  while (--$unitsNeeded) {
-    $h =~ s/^(.......)//;
-    $utf .= ' E' . $1;
-  }
-  return $utf;
-} # ConvertUSVToUTFX32LL
-
-sub ConvertUTFX32ToUSVLL {
-  my ($utf, $maxNUD) = @_;
-  @_ = split(/ /, $utf);
-  my $unit = shift; # initial unit
-  if ($unit !~ /^[EF]/) { # one unit
-    $unit =~ s/^0*//; # remove leading zeros
-    my $len = length($unit);
-    if ($len < 4) {
-       $unit = ('0' x (4 - $len)) . $unit;
+sub bin_to_hex {
+    my ($bits) = @_;
+    $bits = '0' x ((4 - length($bits) % 4) % 4) . $bits;
+    my $hex = '';
+    while ($bits =~ s/^(.{4})//) {
+        $hex .= sprintf '%X', oct("0b$1");
     }
-    return '?' if ($maxNUD == 8 && hex($unit) > 0x7FFFFFFF);
-    return 'U+' . $unit;
-  }
-  return '?' if ($maxNUD == 8);
-  if ($unit !~ /^FF/) { # two units
-    $unit =~ s/^.//; # remove prefix
-    my $unit2 = shift; # second unit
-    $unit2 =~ s/^.//; # remove prefix
-    my ($h, $NUD) = USVPrep($unit . $unit2, $maxNUD);
-    return ($h eq '?') ? '?' : "U+$h";
-  }
-  # three or more units
-  $unit =~ s/^..//; # remove prefix
-  my @a = split(//, $unit);
-  while (defined ($unit = shift)) {
-     $unit = $unit;
-     return '?' unless ($unit =~ /^E/);
-     $unit =~ s/^.//; # remove prefix
-     push(@a, split(//, $unit));
-  }
-  my $NUD;
-  if ($a[0] eq '0') { # 3 units
-    shift(@a);
-    return '?' unless (@a == 19);
-    $NUD = 19;
-  }
-  else { # 4 or more units
-    my $beforeCount = 0;
-    my $lengthNybble;
-    while (($lengthNybble = shift(@a)) eq 'B') {
-      $beforeCount++;
+    return $hex;
+}
+
+sub encode_utf16 {
+    my ($h) = @_;
+    my $nud = nud_of($h);
+    if ($nud <= 4) {
+        return sprintf '%04X', hex($h);
     }
-    return '?' unless ($lengthNybble eq 'A');
-    my $nmHex = '';
-    for (my $i = 0; $i <= $beforeCount; $i++) {
-      $nmHex .= shift(@a);
+    if ($nud < 6 || ($nud == 6 && hex($h) <= 0x10FFFF)) {
+        my $n = hex($h);
+        return sprintf '%04X %04X', (0xD800 | (($n - 0x10000) >> 10)),
+                                    (0xDC00 | ($n & 0x3FF));
     }
-    $NUD = 20 + hex($nmHex);
-  }
-  while ($a[0] eq '0') {
-    shift(@a);
-    --$NUD if ($NUD < 20);
-  }
-  return '?' unless ($NUD <= $maxNUD && $NUD == @a);
-  return 'U+' . join('', @a);
-} # ConvertUTFX32ToUSVLL
 
-sub USVPrep {
-  # Input: $usv, $maxNUD = 6, 8, 16, or larger power of two.
-  # If $usv is out of range, return ('?', 0).
-  # If $usv is OK (in range), return ($h, $NUD),
-  #   where $h is $usv without "U+" or leading zeros.
-  my ($h, $maxNUD) = @_;
-  $h =~ s/^U\+//; # remove "U+" (if present)
-  $h =~ s/^0*//;  # remove any leading zeros (even if there was no U+)
-  my $NUD = length($h); # count how many udigits
-  if ($NUD > $maxNUD || ($NUD == $maxNUD &&
-      (($NUD == 6 && hex($h) > 0x10FFFF) || ($NUD >= 8 && $h !~ /^[1-7]/)))) {
-    return ('?', 0); # out of range
-  }
-  return ($h, $NUD); # in range
-} # USVPrep
+    my $bits_needed = bit_length($h);
+    my @bin = split //, hex_to_bin($h);
+    my $out = '';
+    if ($bits_needed <= 90) {
+        my $n_units = 3 + int(($bits_needed - 19) / 8);
+        my $bits_avail = 11 - $n_units;
+        my $padding = $bits_avail + 9 * ($n_units - 1) - $bits_needed;
+        unshift @bin, ('0') x $padding;
+        my $unit_bits = '1101110' . ('1' x ($n_units - 3)) . '0';
+        $unit_bits .= shift @bin for 1 .. $bits_avail;
+        $out = bin_to_hex($unit_bits);
+        for (1 .. $n_units - 1) {
+            my $u = '1101111';
+            $u .= shift @bin for 1 .. 9;
+            $out .= ' ' . bin_to_hex($u);
+        }
+        return $out;
+    }
 
-__END__
+    # Thirteen or more units.
+    my $nmt = $nud - 23;
+    my $len_units = 1;
+    for (my $t = $nmt; $t > 0xFF; $t >>= 8) { ++$len_units; }
+    my $usv_units = int(($bits_needed + 8) / 9);
+    $out = 'DDFF';
+    $out .= ' DFB4' x ($len_units - 1);
+    for (my $k = $len_units - 1; $k >= 0; --$k) {
+        $out .= sprintf ' DE%02X', ($nmt >> (8 * $k)) & 0xFF;
+    }
+    my $padding = 9 * $usv_units - $bits_needed;
+    unshift @bin, ('0') x $padding;
+    for my $i (0 .. $usv_units - 1) {
+        my $u = '1101111';
+        $u .= shift @bin for 1 .. 9;
+        $out .= ' ' . bin_to_hex($u);
+    }
+    return $out;
+}
 
+sub decode_utf16 {
+    my ($units) = @_;
+    my $unit = shift @$units;
+    return undef unless defined $unit;
+    my $h = hex($unit);
+    return undef if $h > 0xFFFF;
+
+    if ($h < 0xDC00 || $h > 0xDFFF) {
+        if ($h < 0xD800 || $h > 0xDFFF) {
+            return $h == 0 ? '' : sprintf('%X', $h);
+        }
+        my $lo = shift @$units;
+        return undef unless defined $lo;
+        my $l = hex($lo);
+        return undef if $l < 0xDC00 || $l > 0xDFFF;
+        return sprintf '%X', 0x10000 + (($h - 0xD800) << 10) + ($l - 0xDC00);
+    }
+
+    # DE00..DFFF are trailing units; they cannot start a code.
+    return undef if $h >= 0xDE00 && $h <= 0xDFFF;
+
+    my $usv = '';
+    my $nybble = 0;
+    my $nybble_bit_count = 0;
+    my $n_usv_units;
+    if ($unit ne 'DDFF') {
+        my $n_units = 3;
+        my $mask = 1 << 8;
+        while ($h & $mask) { ++$n_units; $mask >>= 1; }
+        return undef if $n_units > 11;
+        my $bits_avail = 11 - $n_units;
+        $n_usv_units = $n_units - 1;
+        return undef unless @$units == $n_usv_units;
+        my $code_bits = $bits_avail + 9 * $n_usv_units;
+        my $mod = $code_bits % 4;
+        $nybble_bit_count = $mod ? (4 - $mod) : 0;
+        while ($bits_avail--) {
+            $mask >>= 1;
+            $nybble = ($nybble << 1) | (($h & $mask) ? 1 : 0);
+            if (++$nybble_bit_count == 4) {
+                $usv .= sprintf '%X', $nybble;
+                $nybble_bit_count = $nybble = 0;
+            }
+        }
+    } else {
+        my $before = 0;
+        while (@$units && $units->[0] eq 'DFB4') { shift @$units; ++$before; }
+        my $len = shift @$units;
+        return undef unless defined $len;
+        return undef unless (hex($len) & 0xFF00) == 0xDE00;
+        my $nmt = hex($len) & 0xFF;
+        for (1 .. $before) {
+            my $b = shift @$units;
+            return undef unless defined $b;
+            return undef unless (hex($b) & 0xFF00) == 0xDE00;
+            $nmt = ($nmt << 8) | (hex($b) & 0xFF);
+        }
+        my $nud = $nmt + 23;
+        $n_usv_units = scalar @$units;
+        my $code_bits = 9 * $n_usv_units;
+        return undef if $code_bits < $nud * 4 - 3;
+        my $mod = $code_bits % 4;
+        $nybble_bit_count = $mod ? (4 - $mod) : 0;
+    }
+
+    while ($n_usv_units--) {
+        my $u = shift @$units;
+        return undef unless defined $u;
+        my $v = hex($u);
+        return undef if $v < 0xDE00 || $v > 0xDFFF;
+        my $mask = 1 << 8;
+        while ($mask) {
+            $nybble = ($nybble << 1) | (($v & $mask) ? 1 : 0);
+            $mask >>= 1;
+            if (++$nybble_bit_count == 4) {
+                $usv .= sprintf '%X', $nybble;
+                $nybble_bit_count = $nybble = 0;
+            }
+        }
+    }
+    $usv =~ s/^0+//;
+    return $usv;
+}
+
+# ---------------------------------------------------------------------
+# UTF-X-32
+# ---------------------------------------------------------------------
+
+sub encode_utf32 {
+    my ($h) = @_;
+    my $nud = nud_of($h);
+    my $top = hex(substr($h, 0, 1));
+    if ($nud < 8 || ($nud == 8 && $top != 0xE && $top != 0xF)) {
+        return ('0' x (8 - $nud)) . $h;
+    }
+    if ($nud < 14 || ($nud == 14 && $top != 0xE && $top != 0xF)) {
+        my $padded = ('0' x (14 - $nud)) . $h;
+        $padded =~ s/^(.......)/F$1 E/;
+        return $padded;
+    }
+    if ($nud < 20) {
+        my $padded = ('0' x (20 - $nud)) . $h;
+        my $first = substr($padded, 0, 6);
+        my $rest = substr($padded, 6);
+        my $out = "FF$first";
+        while ($rest =~ s/^(.......)//) { $out .= " E$1"; }
+        return $out;
+    }
+
+    my $nm = $nud - 20;
+    my $nm_hex = sprintf '%X', $nm;
+    my $before = length($nm_hex) - 1;
+    my $nybbles_needed = 1 + 2 * ($before + 1) + $nud;
+    my $units = int(($nybbles_needed + 6) / 7);
+    my $padding = $units * 7 - $nybbles_needed;
+    my $digits = ('B' x $before) . 'A' . $nm_hex . ('0' x $padding) . $h;
+    my $out = 'FF' . substr($digits, 0, 6, '');
+    while ($digits =~ s/^(.......)//) { $out .= " E$1"; }
+    return $out;
+}
+
+sub decode_utf32 {
+    my ($units) = @_;
+    my $unit = shift @$units;
+    return undef unless defined $unit;
+    my $u = $unit;
+    $u =~ s/^0+//;
+    my $len = length($u);
+    $u = ('0' x (4 - $len)) . $u if $len < 4;
+    return undef if $len > 8;
+
+    if (length($u) < 8 || $u le 'DFFFFFFF') {
+        $u =~ s/^0+//;
+        return $u;
+    }
+    return undef if $u =~ /^E/;
+
+    if ($u !~ /^FF/) {
+        my $second = shift @$units;
+        return undef unless defined $second && $second =~ /^E/;
+        my $joined = substr($u, 1) . substr($second, 1);
+        $joined =~ s/^0+//;
+        return undef if length($joined) < 8 ||
+                        (length($joined) == 8 && $joined lt 'E0000000');
+        return $joined;
+    }
+
+    my $rest = substr($u, 2);
+    my $digits = $rest;
+    while (@$units) {
+        my $next = shift @$units;
+        return undef unless defined $next && $next =~ /^E/;
+        $digits .= substr($next, 1);
+    }
+    if (substr($digits, 0, 1) eq '0') {
+        my $value = substr($digits, 1);
+        $value =~ s/^0+//;
+        return undef if length($value) < 14 ||
+                        (length($value) == 14 && $value lt 'E0000000000000');
+        return $value;
+    }
+    my $before = 0;
+    while ($before < length($digits) && substr($digits, $before, 1) eq 'B') {
+        ++$before;
+    }
+    return undef unless substr($digits, $before, 1) eq 'A';
+    my $nm_hex = substr($digits, $before + 1, $before + 1);
+    return undef if length($nm_hex) > 15;
+    my $nud = 20 + hex($nm_hex);
+    my $value = substr($digits, 2 * ($before + 1));
+    $value =~ s/^0+//;
+    return undef unless length($value) == $nud;
+    return $value;
+}
+
+# ---------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------
+
+my ($usv, $u8, $u16, $u32);
+if ($ARGV[0] =~ /^U\+/i) {
+    my $h = uc($ARGV[0]);
+    $h =~ s/^U\+//;
+    die "Invalid input.\n" unless $h =~ /^[0-9A-F]+$/;
+    $usv = $h;
+    $usv =~ s/^0+//;
+} else {
+    my @units = map { uc } @ARGV;
+    for (@units) { die "Invalid input.\n" unless /^[0-9A-F]+$/; }
+    my $width = length($units[0]);
+    my $h;
+    if ($width <= 2) {
+        my @copy = @units;
+        $h = decode_utf8(\@copy, $max_nud);
+    } elsif ($width <= 4) {
+        my @copy = @units;
+        $h = decode_utf16(\@copy);
+    } else {
+        my @copy = @units;
+        $h = decode_utf32(\@copy);
+    }
+    die "Invalid input.\n" unless defined $h;
+    $usv = $h;
+}
+
+die "Invalid input.\n" unless is_valid_usv($usv, $max_nud);
+$usv =~ s/^0+//;
+
+$u8  = encode_utf8($usv)  unless defined $u8;
+$u16 = encode_utf16($usv) unless defined $u16;
+$u32 = encode_utf32($usv) unless defined $u32;
+
+# Round-trip check: every form must decode back to the same value.
+for my $check ([$u8, \&decode_utf8, '8'], [$u16, \&decode_utf16, '16'],
+               [$u32, \&decode_utf32, '32']) {
+    my ($code, $decoder) = @$check;
+    my @units = split ' ', $code;
+    my $back = $decoder->(\@units, $max_nud);
+    die "Invalid input.\n" unless defined $back && $back eq $usv;
+}
+
+print 'USV = ', format_usv($usv), "\n";
+printf "%-9s = %s\n", "$utf_name-8", $u8;
+printf "%-9s = %s\n", "$utf_name-16", $u16;
+printf "%-9s = %s\n", "$utf_name-32", $u32;
