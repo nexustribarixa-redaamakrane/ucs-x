@@ -111,7 +111,9 @@ ConversionResult ConvertUTFG32toUTFG16 (
 #endif
         } else if (ch > UNI_MAX_LEGAL_UTF32) {
             if (flags == strictConversion) {
+                --source; /* return to the illegal value itself */
                 result = sourceIllegal;
+                break;
             } else {
                 *target++ = UNI_REPLACEMENT_CHAR;
             }
@@ -561,9 +563,14 @@ ConversionResult ConvertUTFG32toUTFG8 (
 #else
         } else if (ch <= UNI_MAX_LEGAL_UTF32) {  bytesToWrite = 4;
 #endif
-        } else {                            bytesToWrite = 3;
-                                            ch = UNI_REPLACEMENT_CHAR;
-                                            result = sourceIllegal;
+        } else {
+            if (flags == strictConversion) {
+                --source; /* return to the illegal value itself */
+                result = sourceIllegal;
+                break;
+            }
+            bytesToWrite = 3;
+            ch = UNI_REPLACEMENT_CHAR;
         }
         
         target += bytesToWrite;
@@ -645,7 +652,11 @@ ConversionResult ConvertUTFG8toUTFG32 (
                 *target++ = ch;
             }
         } else { /* i.e., ch > 0x7FFFFFFF */
-            result = sourceIllegal;
+            if (flags == strictConversion) {
+                source -= (extraBytesToRead+1); /* return to the start */
+                result = sourceIllegal;
+                break;
+            }
             *target++ = UNI_REPLACEMENT_CHAR;
         }
     }

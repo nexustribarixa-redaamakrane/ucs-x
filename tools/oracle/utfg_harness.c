@@ -45,8 +45,15 @@
 #define CVTUTF_DEBUG 1
 
 #include <stdio.h>
-#include <stdlib.h> # tbishop added
-#include <string.h> # tbishop added
+#include <stdlib.h> /* tbishop added */
+#include <string.h> /* tbishop added */
+
+/* Upper bound of the exhaustive conversion loops.  The full UCS-G space
+   (0x7FFFFFFF) takes tens of minutes; the default covers UCS-M quickly.
+   Compile with -DUTFG_TEST_MAX=0x7FFFFFFF for the complete run. */
+#ifndef UTFG_TEST_MAX
+#define UTFG_TEST_MAX 0x0010FFFF
+#endif
 
 #if UTFG
 #include "ConvertUTFG.c"
@@ -190,7 +197,7 @@ int test02() {
 	printf("Begin Test02\n"); fflush(stdout);
 
 #if UTFG
-	for (i = 0; i <= 0x7FFFFFFF; i++) {
+	for (i = 0; i <= UTFG_TEST_MAX; i++) {
 		memset(utf32_result, 0, sizeof(utf32_result));
 		memset(utf16_buf, 0, sizeof(utf16_buf));
 		memset(utf16_result, 0, sizeof(utf16_result));
@@ -400,7 +407,7 @@ int test03() {
 	printf("Begin Test03\n"); fflush(stdout);
 
 #if UTFG
-	for (i = 0; i <= 0x7FFFFFFF; i++) {
+	for (i = 0; i <= UTFG_TEST_MAX; i++) {
 #else
 	for (i = 0; i <= 0x10FFFF; i++) {
 #endif
@@ -518,18 +525,20 @@ int test04() {
 
 /* --------------------------------------------------------------------- */
 
-main() {
+int main() {
+	int failures = 0;
 	printf("Three tests of round-trip conversions will be performed.\n");
 	printf("One test of illegal UTF-32 will be performed.\n"); /* tbishop was "peroformed" */
 	printf("Two illegal result messages are expected; one in test 02A; one in test 03A.\n");
 	printf("These are for tests of Surrogate conversion.\n\n");
 	fflush(stdout);
 	if (test01()) {	printf("******** Test01 succeeded without error. ********\n\n"); }
-	else { printf("-------- Test01 failed. --------\n\n"); }
+	else { printf("-------- Test01 failed. --------\n\n"); ++failures; }
 	if (test02()) { printf("******** Test02 succeeded without error. ********\n\n"); }
-	else { printf("-------- Test02 failed. --------\n\n"); }
+	else { printf("-------- Test02 failed. --------\n\n"); ++failures; }
 	if (test03()) { printf("******** Test03 succeeded without error. ********\n\n"); }
-	else { printf("-------- Test03 failed. --------\n\n"); }
+	else { printf("-------- Test03 failed. --------\n\n"); ++failures; }
 	if (test04()) { printf("******** Test04 succeeded without error. ********\n\n"); }
-	else { printf("-------- Test04 failed. --------\n\n"); }
+	else { printf("-------- Test04 failed. --------\n\n"); ++failures; }
+	return failures == 0 ? 0 : 1;
 }
