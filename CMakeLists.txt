@@ -33,6 +33,7 @@ add_library(ucsx STATIC
     src/ucsx_utf32.c
     src/ucsx_codec.c
     src/ucsx_convert.c
+    src/ucsx_font.c
     src/ucsx_systems.c
     src/ucsx_properties.c
     src/ucsx_uax9_bidi.c
@@ -100,6 +101,7 @@ if(UCSX_BUILD_TESTS)
     ucsx_add_test(test_ucsx_codec tests/test_ucsx_codec.c)
     ucsx_add_test(test_ucsx_vectors tests/test_ucsx_vectors.c)
     ucsx_add_test(test_ucsx_convert tests/test_ucsx_convert.c)
+    ucsx_add_test(test_ucsx_font tests/test_ucsx_font.c)
     ucsx_add_test(test_ucsx_properties tests/test_ucsx_properties.c)
     ucsx_add_test(test_ucsx_algorithms tests/test_ucsx_algorithms.c)
     ucsx_add_test(test_ucsx_sdk tests/test_ucsx_sdk.c)

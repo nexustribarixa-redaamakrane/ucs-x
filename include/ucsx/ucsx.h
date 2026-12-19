@@ -16,6 +16,7 @@
 #include "ucsx_stability.h"
 #include "ucsx_codec.h"
 #include "ucsx_convert.h"
+#include "ucsx_font.h"
 #include "ucsx_systems.h"
 
 /* UCS-X mirrors of the Unicode specification modules. */
