@@ -464,6 +464,7 @@ code. Conformance of a decoder requires that it accept exactly those codes.
 | `UCSX_ERR_INTERNAL` | Unexpected internal/SDK failure |
 | `UCSX_ERR_UNSUPPORTED` | Required SDK facility or normalization form is unavailable |
 | `UCSX_ERR_NOT_FOUND` | No registered data (e.g. a named character sequence) for the query |
+| `UCSX_ERR_POLICY_VIOLATION` | The operation would violate the UCS-X Stability Policy |
 
 13.2 Decoders consume **zero** units on error and leave the output value
 unchanged. `validate` reports the unit offset of the start of the offending

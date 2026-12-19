@@ -32,7 +32,8 @@ typedef enum ucsx_status {
     UCSX_ERR_ALLOCATION_FAILED     = -9,
     UCSX_ERR_INTERNAL              = -10,
     UCSX_ERR_UNSUPPORTED           = -11,
-    UCSX_ERR_NOT_FOUND             = -12
+    UCSX_ERR_NOT_FOUND             = -12,
+    UCSX_ERR_POLICY_VIOLATION      = -13
 } ucsx_status_t;
 
 /** Stable human-readable name for a status code. */

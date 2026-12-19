@@ -47,6 +47,7 @@ const char* ucsx_status_string(ucsx_status_t status) {
         case UCSX_ERR_INTERNAL:            return "internal error";
         case UCSX_ERR_UNSUPPORTED:         return "unsupported operation";
         case UCSX_ERR_NOT_FOUND:          return "not found";
+        case UCSX_ERR_POLICY_VIOLATION:   return "operation violates the UCS-X Stability Policy";
         default:                           return "unknown status";
     }
 }

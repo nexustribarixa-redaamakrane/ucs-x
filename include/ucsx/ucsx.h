@@ -13,6 +13,7 @@
 #include "ucsx_types.h"
 #include "ucsx_uint.h"
 #include "ucsx_space.h"
+#include "ucsx_stability.h"
 #include "ucsx_codec.h"
 #include "ucsx_convert.h"
 #include "ucsx_systems.h"

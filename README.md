@@ -21,7 +21,7 @@ Nine transformation formats are implemented: `UTF-G/E/∞-8`, `UTF-G/E/∞-16`,
 
 ## Status
 
-- C11 library, CLI, and automated test suite (11 suites, 9,200 checks).
+- C11 library, CLI, and automated test suite (12 suites, 9,460 checks).
 - All nine formats implemented with strict canonicality (shortest form,
   reserved-bit, length-storage and surrogate validation).
 - 15 extended encoding systems registered with Unicodoid.
@@ -104,6 +104,8 @@ ucsxconv -i -8 FF A0 A0 80 80 80 80 80 80 80 80 80 80 80   # decode UTF-∞-8
 
 - [docs/SPECIFICATION.md](docs/SPECIFICATION.md) - modernized normative
   specification (Unicode 18.0.0 aligned).
+- [docs/STABILITY-POLICY.md](docs/STABILITY-POLICY.md) - the UCS-X Stability
+  Policy (the UCS-X analog of Unicode's stability policy).
 - [docs/ASSESSMENT.md](docs/ASSESSMENT.md) - technical assessment of the
   original proposal.
 - [docs/INTEGRATION.md](docs/INTEGRATION.md) - Unicodoid integration

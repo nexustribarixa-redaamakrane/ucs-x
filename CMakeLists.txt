@@ -27,6 +27,7 @@ add_subdirectory(sdk/unicodoid/clike unicodoid)
 add_library(ucsx STATIC
     src/ucsx_uint.c
     src/ucsx_space.c
+    src/ucsx_stability.c
     src/ucsx_utf8.c
     src/ucsx_utf16.c
     src/ucsx_utf32.c
@@ -92,6 +93,7 @@ if(UCSX_BUILD_TESTS)
 
     ucsx_add_test(test_ucsx_uint tests/test_ucsx_uint.c)
     ucsx_add_test(test_ucsx_space tests/test_ucsx_space.c)
+    ucsx_add_test(test_ucsx_stability tests/test_ucsx_stability.c)
     ucsx_add_test(test_ucsx_utf8 tests/test_ucsx_utf8.c)
     ucsx_add_test(test_ucsx_utf16 tests/test_ucsx_utf16.c)
     ucsx_add_test(test_ucsx_utf32 tests/test_ucsx_utf32.c)
