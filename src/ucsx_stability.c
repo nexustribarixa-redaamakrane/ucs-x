@@ -1,6 +1,6 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/ucsx_stability.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 const char* ucsx_stability_class_name(ucsx_stability_class_t cls) {
@@ -105,7 +105,7 @@ void ucsx_stability_registry_free(ucsx_stability_registry_t* registry) {
     for (size_t i = 0; i < registry->count; ++i) {
         ucsx_uint_free(&registry->entries[i].value);
     }
-    free(registry->entries);
+    ucsx_free(registry->entries);
     registry->entries = NULL;
     registry->count = 0;
     registry->capacity = 0;
@@ -131,7 +131,7 @@ static ucsx_status_t ucsx_stability_reserve(ucsx_stability_registry_t* registry,
         capacity *= 2;
     }
     if (capacity > SIZE_MAX / sizeof(ucsx_stability_entry_t)) return UCSX_ERR_OVERFLOW;
-    ucsx_stability_entry_t* grown = (ucsx_stability_entry_t*)realloc(
+    ucsx_stability_entry_t* grown = (ucsx_stability_entry_t*)ucsx_realloc(
         registry->entries, capacity * sizeof(ucsx_stability_entry_t));
     if (!grown) return UCSX_ERR_ALLOCATION_FAILED;
     registry->entries = grown;

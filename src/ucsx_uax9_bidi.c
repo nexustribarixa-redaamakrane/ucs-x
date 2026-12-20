@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uax/ucsx_uax9_bidi.h"
 
 #include "ucsx_internal.h"
@@ -5,7 +6,6 @@
 #include "unicodoid/uax/uax9_bidi.h"
 #include "unicodoid/unicodoid_ucd.h"
 
-#include <stdlib.h>
 
 uint8_t ucsx_uax9_bidi_class(const ucsx_uint* value) {
     uint32_t cp = 0;
@@ -20,7 +20,7 @@ uint8_t ucsx_uax9_paragraph_level(const ucsx_uint* values, size_t length, int ba
     uint32_t* scalars = NULL;
     if (ucsx_internal_to_scalars(values, length, &scalars) != UCSX_OK) return 0;
     uint8_t level = unicodoid_uax9_paragraph_level(scalars, length, base_dir);
-    free(scalars);
+    ucsx_free(scalars);
     return level;
 }
 
@@ -35,7 +35,7 @@ size_t ucsx_uax9_resolve_levels(
     uint32_t* scalars = NULL;
     if (ucsx_internal_to_scalars(values, length, &scalars) != UCSX_OK) return 0;
     size_t result = unicodoid_uax9_resolve_levels(scalars, length, base_dir, out, cap);
-    free(scalars);
+    ucsx_free(scalars);
     return result;
 }
 
@@ -74,18 +74,18 @@ ucsx_status_t ucsx_uax9_visual_order(
     }
     if (length > SIZE_MAX / sizeof(size_t)) return UCSX_ERR_OVERFLOW;
 
-    uint8_t* levels = (uint8_t*)malloc(length);
-    size_t* order = (size_t*)malloc(length * sizeof(size_t));
+    uint8_t* levels = (uint8_t*)ucsx_malloc(length);
+    size_t* order = (size_t*)ucsx_malloc(length * sizeof(size_t));
     if (!levels || !order) {
-        free(levels);
-        free(order);
+        ucsx_free(levels);
+        ucsx_free(order);
         return UCSX_ERR_ALLOCATION_FAILED;
     }
 
     size_t resolved = ucsx_uax9_resolve_levels(values, length, base_dir, levels, length);
     if (resolved != length) {
-        free(levels);
-        free(order);
+        ucsx_free(levels);
+        ucsx_free(order);
         return UCSX_ERR_INVALID_ARGUMENT;
     }
 
@@ -126,13 +126,13 @@ ucsx_status_t ucsx_uax9_visual_order(
             st = ucsx_uint_copy(&out[k], &values[idx]);
         }
         if (st != UCSX_OK) {
-            free(levels);
-            free(order);
+            ucsx_free(levels);
+            ucsx_free(order);
             return st;
         }
     }
     *out_written = length;
-    free(levels);
-    free(order);
+    ucsx_free(levels);
+    ucsx_free(order);
     return UCSX_OK;
 }

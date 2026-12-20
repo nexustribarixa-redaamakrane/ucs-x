@@ -1,10 +1,10 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uts/ucsx_uts10_collation.h"
 
 #include "ucsx_internal.h"
 
 #include "unicodoid/systems/unicodoid_utf32.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 /* Single-character SDK sort key.  The caller frees *out. */
@@ -31,7 +31,7 @@ static ucsx_status_t ucsx_base_key(
         unicodoid_string_free(&str);
         return UCSX_ERR_INTERNAL;
     }
-    uint8_t* key = (uint8_t*)malloc(need ? need : 1);
+    uint8_t* key = (uint8_t*)ucsx_malloc(need ? need : 1);
     if (!key) {
         unicodoid_string_free(&str);
         return UCSX_ERR_ALLOCATION_FAILED;
@@ -40,7 +40,7 @@ static ucsx_status_t ucsx_base_key(
     st = unicodoid_collation_sort_key(&str, opts, key, need, &written);
     unicodoid_string_free(&str);
     if (st != UNICODOID_OK) {
-        free(key);
+        ucsx_free(key);
         return UCSX_ERR_INTERNAL;
     }
     *out = key;
@@ -78,8 +78,8 @@ static ucsx_status_t ucsx_compare_element(
         if (cmp == 0) cmp = (la < lb) ? -1 : (la > lb) ? 1 : 0;
         *out_cmp = cmp;
     }
-    free(ka);
-    free(kb);
+    ucsx_free(ka);
+    ucsx_free(kb);
     return st;
 }
 
@@ -132,7 +132,7 @@ static ucsx_status_t ucsx_emit_element(
             out[o++] = 0x00;
             out[o++] = 0x00;
         }
-        free(key);
+        ucsx_free(key);
         *out_len = total;
         return (out && cap < total) ? UCSX_ERR_BUFFER_TOO_SMALL : UCSX_OK;
     }

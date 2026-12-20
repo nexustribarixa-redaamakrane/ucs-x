@@ -25,7 +25,7 @@
 
 | CTest name | Source | Checks | Focus |
 | --- | --- | --- | --- |
-| `test_ucsx_uint` | tests/test_ucsx_uint.c | 153 | 64-bit boundaries, 1000-digit values, bit extraction, shifts, compare, overflow |
+| `test_ucsx_uint` | tests/test_ucsx_uint.c | 159 | 64-bit boundaries, 1000-digit values, bit extraction, shifts, compare, overflow, allocator hook |
 | `test_ucsx_space` | tests/test_ucsx_space.c | 101 | space maxima, surrogate rejection, big values, maxNUD, assignment classes, noncharacters |
 | `test_ucsx_stability` | tests/test_ucsx_stability.c | 260 | UCS-X Stability Policy: classes, property levels, transitions, maxNUD, assignment registry |
 | `test_ucsx_utf8` | tests/test_ucsx_utf8.c | 342 | UTF-8 family: proposal examples, 13-byte and length forms, overlongs, truncations, reserved cases |
@@ -39,7 +39,7 @@
 | `test_ucsx_algorithms` | tests/test_ucsx_algorithms.c | 372 | UTR #17/#25/#33/#59, UAX #9/#14/#15/#29/#31/#34/#42/#50, UTS #10/#18/#35/#39/#55/#58/#61 |
 | `test_ucsx_sdk` | tests/test_ucsx_sdk.c | 2535 | registry, codec/string APIs, profiles, transcoding, UCS-M byte identity |
 
-Total: **9,547 checks across 13 suites**.
+Total: **9,553 checks across 13 suites**.
 
 ## 3. Vector coverage
 

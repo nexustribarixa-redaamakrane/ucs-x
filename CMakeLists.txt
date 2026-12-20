@@ -25,6 +25,7 @@ set(UNICODOID_BUILD_CPP OFF CACHE BOOL "" FORCE)
 add_subdirectory(sdk/unicodoid/clike unicodoid)
 
 add_library(ucsx STATIC
+    src/ucsx_alloc.c
     src/ucsx_uint.c
     src/ucsx_space.c
     src/ucsx_stability.c

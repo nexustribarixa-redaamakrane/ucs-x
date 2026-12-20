@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uts/ucsx_uts35_cldr/cldr_person_names.h"
 
 #include "cldr_internal.h"
@@ -5,7 +6,6 @@
 
 #include "unicodoid/uts/uts35_cldr/cldr_person_names.h"
 
-#include <stdlib.h>
 
 bool ucsx_uts35_cldr_person_names_is_name_value(const ucsx_uint* value) {
     return ucsx_uts35_cldr_is_repertoire(value);
@@ -24,6 +24,6 @@ bool ucsx_uts35_cldr_person_names_is_name(
     char* text = NULL;
     if (ucsx_uts35_cldr_to_utf8_alloc(values, length, &text) != UCSX_OK) return false;
     bool match = unicodoid_cldr_is_person_name(locale, text);
-    free(text);
+    ucsx_free(text);
     return match;
 }

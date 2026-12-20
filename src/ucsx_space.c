@@ -1,8 +1,8 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/ucsx_space.h"
 
 #include "ucsx_internal.h"
 
-#include <stdlib.h>
 
 bool ucsx_internal_is_ucsm(const ucsx_uint* value, uint32_t* out_cp) {
     if (!value) return false;
@@ -22,7 +22,7 @@ ucsx_status_t ucsx_internal_to_scalars(
     *out = NULL;
     if (length == 0) return UCSX_OK;
     if (length > SIZE_MAX / sizeof(uint32_t)) return UCSX_ERR_OVERFLOW;
-    uint32_t* arr = (uint32_t*)malloc(length * sizeof(uint32_t));
+    uint32_t* arr = (uint32_t*)ucsx_malloc(length * sizeof(uint32_t));
     if (!arr) return UCSX_ERR_ALLOCATION_FAILED;
     for (size_t i = 0; i < length; ++i) {
         uint32_t cp = 0;

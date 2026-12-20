@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 /**
  * UTF-16 family: UTF-G-16, UTF-E-16 and UTF-∞-16.
  *
@@ -7,7 +8,6 @@
 
 #include "ucsx_internal.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #define UCSX_UTF16_IS_TRAIL(u) ((u) >= 0xDE00u && (u) <= 0xDFFFu)
@@ -122,7 +122,7 @@ static ucsx_status_t ucsx_utf16_check_canonical(
     uint16_t stack[16];
     uint16_t* buf = stack;
     if (len > sizeof stack / sizeof stack[0]) {
-        buf = (uint16_t*)malloc(len * sizeof(uint16_t));
+        buf = (uint16_t*)ucsx_malloc(len * sizeof(uint16_t));
         if (!buf) return UCSX_ERR_ALLOCATION_FAILED;
     }
     size_t written = 0;
@@ -130,7 +130,7 @@ static ucsx_status_t ucsx_utf16_check_canonical(
     if (st == UCSX_OK && (written != len || memcmp(buf, in, len * sizeof(uint16_t)) != 0)) {
         st = UCSX_ERR_INVALID_SEQUENCE;
     }
-    if (buf != stack) free(buf);
+    if (buf != stack) ucsx_free(buf);
     return st;
 }
 

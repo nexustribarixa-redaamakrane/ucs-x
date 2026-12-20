@@ -1,10 +1,10 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uax/ucsx_uax31_identifiers.h"
 
 #include "ucsx_internal.h"
 
 #include "unicodoid/uax/uax31_identifiers.h"
 
-#include <stdlib.h>
 
 static bool ucsx_base_query(const ucsx_uint* value, bool (*query)(uint32_t)) {
     uint32_t cp = 0;
@@ -48,6 +48,6 @@ bool ucsx_uax31_is_nfkc_stable(const ucsx_uint* values, size_t length) {
     uint32_t* scalars = NULL;
     if (ucsx_internal_to_scalars(values, length, &scalars) != UCSX_OK) return false;
     bool stable = unicodoid_uax31_is_nfkc_stable(scalars, length);
-    free(scalars);
+    ucsx_free(scalars);
     return stable;
 }

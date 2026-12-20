@@ -3,7 +3,6 @@
 #include "ucsx_internal.h"
 #include "ucsx/uax/ucsx_uax44_ucd.h"
 
-#include <stdio.h>
 #include <string.h>
 
 size_t ucsx_uts18_property_escape_length(const char* pattern) {
@@ -55,8 +54,14 @@ static int ucsx_match_extended(const char* name, const ucsx_character_info_t* in
 
     /* Is the name known to the SDK at all?  Evaluate it against a base scalar. */
     char probe[80];
-    int n = snprintf(probe, sizeof probe, "\\p{%s}", name);
-    if (n <= 0 || (size_t)n >= sizeof probe) return UNICODOID_UTS18_INVALID;
+    size_t name_len = strlen(name);
+    if (name_len + 5 >= sizeof probe) return UNICODOID_UTS18_INVALID;
+    probe[0] = '\\';
+    probe[1] = 'p';
+    probe[2] = '{';
+    memcpy(probe + 3, name, name_len);
+    probe[3 + name_len] = '}';
+    probe[4 + name_len] = '\0';
     int base = unicodoid_uts18_property_match(probe, 0x41);
     if (base == UNICODOID_UTS18_INVALID) return UNICODOID_UTS18_INVALID;
 

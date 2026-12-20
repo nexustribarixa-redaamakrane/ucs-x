@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uts/ucsx_uts39_security.h"
 
 #include "ucsx_internal.h"
@@ -5,7 +6,6 @@
 #include "unicodoid/uax/uax31_identifiers.h"
 #include "unicodoid/uts/uts39_security.h"
 
-#include <stdlib.h>
 
 bool ucsx_uts39_is_restricted(const ucsx_uint* value) {
     if (!value) return true;
@@ -64,43 +64,43 @@ static ucsx_status_t ucsx_skeleton_pass(
         while (i < length && ucsx_internal_is_ucsm(&values[i], NULL)) ++i;
         size_t run_len = i - run_start;
         if (run_len > SIZE_MAX / sizeof(uint32_t)) return UCSX_ERR_OVERFLOW;
-        uint32_t* run = (uint32_t*)malloc(run_len * sizeof(uint32_t));
+        uint32_t* run = (uint32_t*)ucsx_malloc(run_len * sizeof(uint32_t));
         if (!run) return UCSX_ERR_ALLOCATION_FAILED;
         for (size_t j = 0; j < run_len; ++j) {
             (void)ucsx_internal_is_ucsm(&values[run_start + j], &run[j]);
         }
         size_t need = unicodoid_uts39_skeleton(run, run_len, NULL, 0);
         if (need == 0) {
-            free(run);
+            ucsx_free(run);
             continue;
         }
         if (write) {
-            uint32_t* mapped = (uint32_t*)malloc(need * sizeof(uint32_t));
+            uint32_t* mapped = (uint32_t*)ucsx_malloc(need * sizeof(uint32_t));
             if (!mapped) {
-                free(run);
+                ucsx_free(run);
                 return UCSX_ERR_ALLOCATION_FAILED;
             }
             size_t got = unicodoid_uts39_skeleton(run, run_len, mapped, need);
             if (got > need) got = need;
             for (size_t j = 0; j < got; ++j) {
                 if (total >= cap) {
-                    free(mapped);
-                    free(run);
+                    ucsx_free(mapped);
+                    ucsx_free(run);
                     return UCSX_ERR_BUFFER_TOO_SMALL;
                 }
                 ucsx_status_t st = ucsx_uint_set_u64(&out[total], mapped[j]);
                 if (st != UCSX_OK) {
-                    free(mapped);
-                    free(run);
+                    ucsx_free(mapped);
+                    ucsx_free(run);
                     return st;
                 }
                 ++total;
             }
-            free(mapped);
+            ucsx_free(mapped);
         } else {
             total += need;
         }
-        free(run);
+        ucsx_free(run);
     }
     *out_total = total;
     return UCSX_OK;
@@ -139,11 +139,11 @@ bool ucsx_uts39_are_confusable(
     if (ucsx_uts39_skeleton(a, a_len, NULL, 0, &na) != UCSX_ERR_BUFFER_TOO_SMALL) return false;
     if (ucsx_uts39_skeleton(b, b_len, NULL, 0, &nb) != UCSX_ERR_BUFFER_TOO_SMALL) return false;
 
-    ucsx_uint* sa = (ucsx_uint*)malloc((na ? na : 1) * sizeof(ucsx_uint));
-    ucsx_uint* sb = (ucsx_uint*)malloc((nb ? nb : 1) * sizeof(ucsx_uint));
+    ucsx_uint* sa = (ucsx_uint*)ucsx_malloc((na ? na : 1) * sizeof(ucsx_uint));
+    ucsx_uint* sb = (ucsx_uint*)ucsx_malloc((nb ? nb : 1) * sizeof(ucsx_uint));
     if (!sa || !sb) {
-        free(sa);
-        free(sb);
+        ucsx_free(sa);
+        ucsx_free(sb);
         return false;
     }
     for (size_t i = 0; i < na; ++i) ucsx_uint_init(&sa[i]);
@@ -165,7 +165,7 @@ bool ucsx_uts39_are_confusable(
     }
     for (size_t i = 0; i < na; ++i) ucsx_uint_free(&sa[i]);
     for (size_t i = 0; i < nb; ++i) ucsx_uint_free(&sb[i]);
-    free(sa);
-    free(sb);
+    ucsx_free(sa);
+    ucsx_free(sb);
     return equal;
 }

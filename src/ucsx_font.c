@@ -1,6 +1,7 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/ucsx_font.h"
 
-#include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 
 #define UCSX_CMAP12_FORMAT 12u
@@ -613,16 +614,37 @@ static bool parse_decimal_field(
     size_t skip,
     unsigned long* out_value
 ) {
-    char tmp[32];
-    size_t n = (size_t)(stop - line) - skip;
-    if (n >= sizeof tmp) return false;
-    memcpy(tmp, line + skip, n);
-    tmp[n] = '\0';
-    char* end = NULL;
-    unsigned long value = strtoul(tmp, &end, 10);
-    if (end == tmp) return false;
-    while (*end == ' ' || *end == '\t' || *end == '\r') ++end;
-    if (*end != '\0') return false;
+    const char* p = line + skip;
+    unsigned long value = 0;
+    bool any = false;
+    while (p < stop && (*p == ' ' || *p == '\t')) ++p;
+    while (p < stop && *p >= '0' && *p <= '9') {
+        unsigned d = (unsigned)(*p - '0');
+        if (value > (ULONG_MAX - d) / 10u) return false;
+        value = value * 10u + d;
+        any = true;
+        ++p;
+    }
+    if (!any) return false;
+    while (p < stop && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
+    if (p != stop) return false;
+    *out_value = value;
+    return true;
+}
+
+static bool parse_hex_token(const char* token, size_t length, unsigned long* out_value) {
+    unsigned long value = 0;
+    if (length == 0) return false;
+    for (size_t i = 0; i < length; ++i) {
+        unsigned d;
+        char c = token[i];
+        if (c >= '0' && c <= '9') d = (unsigned)(c - '0');
+        else if (c >= 'A' && c <= 'F') d = (unsigned)(c - 'A' + 10);
+        else if (c >= 'a' && c <= 'f') d = (unsigned)(c - 'a' + 10);
+        else return false;
+        if (value > (ULONG_MAX - d) / 16u) return false;
+        value = value * 16u + d;
+    }
     *out_value = value;
     return true;
 }
@@ -701,17 +723,17 @@ ucsx_status_t ucsx_font_sidecar_read(
 
             char gbuf[16];
             if (g_len >= sizeof gbuf) return UCSX_ERR_INVALID_SEQUENCE;
-            memcpy(gbuf, g_start, g_len);
-            gbuf[g_len] = '\0';
-            char* g_end = NULL;
-            unsigned long glyph = strtoul(gbuf, &g_end, 16);
-            if (g_end != gbuf + g_len || glyph > 0xFFFFul) return UCSX_ERR_OUT_OF_RANGE;
+            unsigned long glyph = 0;
+            if (!parse_hex_token(g_start, g_len, &glyph)) {
+                return UCSX_ERR_INVALID_SEQUENCE;
+            }
+            if (glyph > 0xFFFFul) return UCSX_ERR_OUT_OF_RANGE;
 
             char stack[128];
             char* cp_buf = stack;
             char* heap = NULL;
             if (cp_len + 1 > sizeof stack) {
-                heap = (char*)malloc(cp_len + 1);
+                heap = (char*)ucsx_malloc(cp_len + 1);
                 if (!heap) return UCSX_ERR_ALLOCATION_FAILED;
                 cp_buf = heap;
             }
@@ -720,7 +742,7 @@ ucsx_status_t ucsx_font_sidecar_read(
             ucsx_uint parsed;
             ucsx_uint_init(&parsed);
             ucsx_status_t st = ucsx_uint_set_hex(&parsed, cp_buf);
-            free(heap);
+            ucsx_free(heap);
             if (st != UCSX_OK) {
                 ucsx_uint_free(&parsed);
                 return UCSX_ERR_INVALID_SEQUENCE;

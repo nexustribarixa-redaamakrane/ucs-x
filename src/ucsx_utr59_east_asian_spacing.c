@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/utr/ucsx_utr59_east_asian_spacing.h"
 
 #include "ucsx_internal.h"
@@ -5,7 +6,6 @@
 
 #include "unicodoid/utr/utr59_east_asian_spacing.h"
 
-#include <stdlib.h>
 
 uint8_t ucsx_utr59_east_asian_spacing(const ucsx_uint* value) {
     uint32_t cp = 0;
@@ -33,13 +33,13 @@ uint8_t ucsx_utr59_cluster_value(
     }
 
     if (length > SIZE_MAX / sizeof(uint32_t)) return (uint8_t)UNICODOID_EAS_O;
-    uint32_t* scalars = (uint32_t*)malloc(length * sizeof(uint32_t));
+    uint32_t* scalars = (uint32_t*)ucsx_malloc(length * sizeof(uint32_t));
     if (!scalars) return (uint8_t)UNICODOID_EAS_O;
     for (size_t i = 0; i < length; ++i) {
         (void)ucsx_internal_is_ucsm(&values[i], &scalars[i]);
     }
     uint8_t result = unicodoid_utr59_cluster_value(scalars, length, chinese, vertical);
-    free(scalars);
+    ucsx_free(scalars);
     return result;
 }
 

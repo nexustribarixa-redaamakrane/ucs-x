@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uts/ucsx_uts35_cldr/cldr_core.h"
 
 #include "cldr_internal.h"
@@ -6,7 +7,6 @@
 
 #include "unicodoid/uts/uts35_cldr/cldr_core.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 const char* ucsx_uts35_cldr_version(void) {
@@ -145,13 +145,13 @@ ucsx_status_t ucsx_uts35_cldr_to_utf8_alloc(
     ucsx_status_t st = ucsx_uts35_cldr_to_utf8(values, length, UCSX_UTS35_REJECT,
                                                NULL, 0, &required);
     if (st != UCSX_OK) return st;
-    char* buf = (char*)malloc(required + 1);
+    char* buf = (char*)ucsx_malloc(required + 1);
     if (!buf) return UCSX_ERR_ALLOCATION_FAILED;
     size_t written = 0;
     st = ucsx_uts35_cldr_to_utf8(values, length, UCSX_UTS35_REJECT,
                                  (uint8_t*)buf, required, &written);
     if (st != UCSX_OK) {
-        free(buf);
+        ucsx_free(buf);
         return st;
     }
     buf[written] = '\0';

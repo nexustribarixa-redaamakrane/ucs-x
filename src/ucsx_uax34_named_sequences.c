@@ -1,10 +1,10 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uax/ucsx_uax34_named_sequences.h"
 
 #include "ucsx_internal.h"
 
 #include "unicodoid/uax/uax34_named_sequences.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #define UCSX_UAX34_MAX_SEQUENCE 64
@@ -22,11 +22,11 @@ static bool ucsx_uax34_scalars(const ucsx_uint* values, size_t length, uint32_t*
     *out = NULL;
     if (!values && length > 0) return false;
     if (length > SIZE_MAX / sizeof(uint32_t)) return false;
-    uint32_t* arr = (uint32_t*)malloc((length ? length : 1) * sizeof(uint32_t));
+    uint32_t* arr = (uint32_t*)ucsx_malloc((length ? length : 1) * sizeof(uint32_t));
     if (!arr) return false;
     for (size_t i = 0; i < length; ++i) {
         if (!ucsx_internal_is_ucsm(&values[i], &arr[i])) {
-            free(arr);
+            ucsx_free(arr);
             return false;
         }
     }
@@ -92,6 +92,6 @@ bool ucsx_uax34_is_registered(const ucsx_uint* values, size_t length) {
     uint32_t* scalars = NULL;
     if (!ucsx_uax34_scalars(values, length, &scalars)) return false;
     bool registered = unicodoid_uax34_is_registered(scalars, length);
-    free(scalars);
+    ucsx_free(scalars);
     return registered;
 }

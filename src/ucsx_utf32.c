@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 /**
  * UTF-32 family: UTF-G-32, UTF-E-32 and UTF-∞-32.
  *
@@ -7,7 +8,6 @@
 
 #include "ucsx_internal.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #define UCSX_UTF32_IS_TRAIL(u) (((u) & 0xF0000000u) == 0xE0000000u)
@@ -107,7 +107,7 @@ static ucsx_status_t ucsx_utf32_check_canonical(
     uint32_t stack[8];
     uint32_t* buf = stack;
     if (len > sizeof stack / sizeof stack[0]) {
-        buf = (uint32_t*)malloc(len * sizeof(uint32_t));
+        buf = (uint32_t*)ucsx_malloc(len * sizeof(uint32_t));
         if (!buf) return UCSX_ERR_ALLOCATION_FAILED;
     }
     size_t written = 0;
@@ -115,7 +115,7 @@ static ucsx_status_t ucsx_utf32_check_canonical(
     if (st == UCSX_OK && (written != len || memcmp(buf, in, len * sizeof(uint32_t)) != 0)) {
         st = UCSX_ERR_INVALID_SEQUENCE;
     }
-    if (buf != stack) free(buf);
+    if (buf != stack) ucsx_free(buf);
     return st;
 }
 

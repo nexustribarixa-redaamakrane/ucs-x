@@ -1,10 +1,10 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/uax/ucsx_uax29_segmentation.h"
 
 #include "ucsx_internal.h"
 
 #include "unicodoid/uax/uax29_segmentation.h"
 
-#include <stdlib.h>
 
 size_t ucsx_uax29_next_grapheme(
     const ucsx_uint* values,
@@ -17,7 +17,7 @@ size_t ucsx_uax29_next_grapheme(
         return start + 1; /* progress without lying about a huge cluster */
     }
     size_t next = unicodoid_uax29_next_grapheme(scalars, length, start);
-    free(scalars);
+    ucsx_free(scalars);
     if (next <= start) next = start + 1;
     return next;
 }
@@ -34,6 +34,6 @@ bool ucsx_uax29_is_grapheme_boundary(
         return true;
     }
     bool boundary = unicodoid_uax29_is_grapheme_boundary(scalars, length, index);
-    free(scalars);
+    ucsx_free(scalars);
     return boundary;
 }

@@ -11,6 +11,7 @@
  */
 
 #include "ucsx_types.h"
+#include "ucsx_alloc.h"
 #include "ucsx_uint.h"
 #include "ucsx_space.h"
 #include "ucsx_stability.h"

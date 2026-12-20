@@ -1,6 +1,9 @@
 #include "ucsx_test.h"
 
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/ucsx_uint.h"
+
+#include <stdlib.h>
 
 static void test_basic(void) {
     ucsx_uint v;
@@ -134,11 +137,50 @@ static void test_compare_copy(void) {
     ucsx_uint_free(&b);
 }
 
+static size_t g_alloc_count = 0;
+static size_t g_free_count = 0;
+
+static void* counting_alloc(void* user, size_t size) {
+    (void)user;
+    ++g_alloc_count;
+    return malloc(size);
+}
+
+static void* counting_realloc(void* user, void* pointer, size_t size) {
+    (void)user;
+    if (!pointer) ++g_alloc_count;
+    return realloc(pointer, size);
+}
+
+static void counting_free(void* user, void* pointer) {
+    (void)user;
+    if (pointer) ++g_free_count;
+    free(pointer);
+}
+
+static void test_allocator(void) {
+    ucsx_allocator_t hooks = { counting_alloc, counting_realloc, counting_free, NULL };
+    CHECK(ucsx_get_allocator() != &hooks);
+    ucsx_set_allocator(&hooks);
+    CHECK(ucsx_get_allocator() == &hooks);
+
+    ucsx_uint v;
+    ucsx_uint_init(&v);
+    CHECK_STATUS(ucsx_uint_set_hex(&v, "123456789ABCDEF0123456789ABCDEF0123456789"), UCSX_OK);
+    ucsx_uint_free(&v);
+
+    ucsx_set_allocator(NULL);
+    CHECK(ucsx_get_allocator() != &hooks);
+    CHECK(g_alloc_count > 0);
+    CHECK(g_free_count > 0);
+}
+
 int main(void) {
     test_basic();
     test_u64_boundaries();
     test_hex_and_big();
     test_bits_and_shift();
     test_compare_copy();
+    test_allocator();
     return ucsx_test_summary("uint");
 }

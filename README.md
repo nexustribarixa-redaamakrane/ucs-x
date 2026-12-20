@@ -21,7 +21,7 @@ Nine transformation formats are implemented: `UTF-G/E/∞-8`, `UTF-G/E/∞-16`,
 
 ## Status
 
-- C11 library, CLI, and automated test suite (13 suites, 9,547 checks).
+- C11 library, CLI, and automated test suite (13 suites, 9,553 checks).
 - All nine formats implemented with strict canonicality (shortest form,
   reserved-bit, length-storage and surrogate validation).
 - 15 extended encoding systems registered with Unicodoid.
@@ -44,13 +44,17 @@ sdk/unicodoid/      the Unicodoid SDK (unmodified)
 
 ## Build and test
 
-Requires CMake ≥ 3.20 and a C11 compiler.
+Requires CMake ≥ 3.20 and a C11 compiler. Clone the Unicodoid SDK into
+`sdk/unicodoid` first:
 
 ```
-cmake -S . -B build/main -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build/main -j4
-ctest --test-dir build/main --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+ctest --test-dir build --output-on-failure
 ```
+
+Any CMake generator works (Ninja, Make, MinGW Makefiles, Visual Studio). On
+Windows with MinGW, add `-G "MinGW Makefiles"`.
 
 ## Quick start (UCS-X API)
 
@@ -108,6 +112,8 @@ ucsxconv -i -8 FF A0 A0 80 80 80 80 80 80 80 80 80 80 80   # decode UTF-∞-8
   Policy (the UCS-X analog of Unicode's stability policy).
 - [docs/FONT-INTEROPERABILITY.md](docs/FONT-INTEROPERABILITY.md) - the font
   interoperability profile (UCXS table, extended cmap, sidecar mapping).
+- [docs/PORTABILITY.md](docs/PORTABILITY.md) - kernel/OS independence, the
+  pluggable allocator, and the freestanding recipe.
 - [docs/ASSESSMENT.md](docs/ASSESSMENT.md) - technical assessment of the
   original proposal.
 - [docs/INTEGRATION.md](docs/INTEGRATION.md) - Unicodoid integration

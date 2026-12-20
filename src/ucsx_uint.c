@@ -1,6 +1,6 @@
+#include "ucsx/ucsx_alloc.h"
 #include "ucsx/ucsx_uint.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #define UCSX_LIMB_BITS 32u
@@ -26,7 +26,7 @@ static ucsx_status_t ucsx_uint_reserve(ucsx_uint* v, size_t needed) {
     if (new_cap > SIZE_MAX / sizeof(uint32_t)) {
         return UCSX_ERR_OVERFLOW;
     }
-    uint32_t* grown = (uint32_t*)realloc(v->limbs, new_cap * sizeof(uint32_t));
+    uint32_t* grown = (uint32_t*)ucsx_realloc(v->limbs, new_cap * sizeof(uint32_t));
     if (!grown) {
         return UCSX_ERR_ALLOCATION_FAILED;
     }
@@ -44,7 +44,7 @@ void ucsx_uint_init(ucsx_uint* v) {
 
 void ucsx_uint_free(ucsx_uint* v) {
     if (!v) return;
-    free(v->limbs);
+    ucsx_free(v->limbs);
     v->limbs = NULL;
     v->len = 0;
     v->cap = 0;
@@ -274,7 +274,7 @@ ucsx_status_t ucsx_uint_to_hex(
 /* Internal helper used by decoders: transfer ownership without allocating. */
 void ucsx_uint_move(ucsx_uint* out, ucsx_uint* value) {
     if (!out || !value || out == value) return;
-    free(out->limbs);
+    ucsx_free(out->limbs);
     *out = *value;
     ucsx_uint_init(value);
 }

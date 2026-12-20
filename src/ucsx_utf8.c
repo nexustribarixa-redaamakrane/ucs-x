@@ -1,3 +1,4 @@
+#include "ucsx/ucsx_alloc.h"
 /**
  * UTF-8 family: UTF-G-8, UTF-E-8 and UTF-∞-8.
  *
@@ -8,8 +9,6 @@
 
 #include "ucsx_internal.h"
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #define UCSX_UTF8_IS_TRAIL(b) ((b) >= 0x80u && (b) <= 0xBFu)
@@ -87,8 +86,20 @@ ucsx_status_t ucsx_utf8_encode(const ucsx_uint* v, uint8_t* out, size_t cap, siz
     /* Length-storage form. */
     size_t nme = nud - 18;
     char digits[32];
-    int nd = snprintf(digits, sizeof digits, "%zX", nme);
-    if (nd <= 0) return UCSX_ERR_OVERFLOW;
+    int nd = 0;
+    {
+        char reversed[24];
+        int n = 0;
+        size_t t = nme;
+        if (t == 0) reversed[n++] = '0';
+        while (t) {
+            unsigned d = (unsigned)(t & 0xFu);
+            reversed[n++] = (char)(d < 10 ? '0' + d : 'A' + d - 10);
+            t >>= 4;
+        }
+        while (n > 0) digits[nd++] = reversed[--n];
+        digits[nd] = '\0';
+    }
     size_t o = 0;
     out[o++] = 0xFF;
     for (int k = 0; k + 1 < nd; ++k) {
@@ -116,7 +127,7 @@ static ucsx_status_t ucsx_utf8_check_canonical(
     uint8_t stack[32];
     uint8_t* buf = stack;
     if (len > sizeof stack) {
-        buf = (uint8_t*)malloc(len);
+        buf = (uint8_t*)ucsx_malloc(len);
         if (!buf) return UCSX_ERR_ALLOCATION_FAILED;
     }
     size_t written = 0;
@@ -124,7 +135,7 @@ static ucsx_status_t ucsx_utf8_check_canonical(
     if (st == UCSX_OK && (written != len || memcmp(buf, in, len) != 0)) {
         st = UCSX_ERR_INVALID_SEQUENCE;
     }
-    if (buf != stack) free(buf);
+    if (buf != stack) ucsx_free(buf);
     return st;
 }
 
