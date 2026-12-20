@@ -17,9 +17,13 @@ UCS-X is Extended Unicode, implemented on the Unicodoid SDK.
 The public C headers are under `include/ucsx/`:
 
 - `ucsx_types.h` - status codes and fundamental constants
+- `ucsx_alloc.h` - pluggable allocator for kernel/freestanding builds
 - `ucsx_uint.h` - arbitrary-precision values for UCS-∞
 - `ucsx_space.h` - UCS-M / UCS-G / UCS-E / UCS-∞ models
+- `ucsx_stability.h` - the UCS-X Stability Policy (UCXS-SP)
 - `ucsx_codec.h` - encode/decode/validate across the nine forms
 - `ucsx_convert.h` - U+ notation, form conversion, byte-order helpers
+- `ucsx_font.h` - font interoperability profile (UCXS table, cmap, sidecar)
+- `ucsx_reports.h` - UCS-X views of the repertoire-bound Unicode reports
 - `ucsx_systems.h` - the fifteen Unicodoid encoding systems
 - `ucsx.h` - umbrella header

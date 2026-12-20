@@ -11,6 +11,7 @@
 #include "unicodoid/uax/uax50_vtl.h"
 #include "unicodoid/unicodoid_ucd.h"
 #include "unicodoid/utr/utr59_east_asian_spacing.h"
+#include "unicodoid/uts/uts46_idna_compat.h"
 
 static void make_value(ucsx_uint* v, uint64_t value) {
     ucsx_uint_init(v);
@@ -749,6 +750,47 @@ static void test_utr59(void) {
     ucsx_uint_free(&v);
 }
 
+/* ---- Repertoire-bound reports (UAX #38/#45/#53/#57/#60, UTS #37/#46/#51,
+       UTR #54/#56) -------------------------------------------------------- */
+
+static void test_repertoire_reports(void) {
+    ucsx_uint v;
+    make_value(&v, 0x4E00); /* CJK ideograph */
+    CHECK(ucsx_uax38_is_unified_ideograph(&v));
+    CHECK(ucsx_uax38_is_cjk_block(&v));
+
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x1F600), UCSX_OK); /* emoji */
+    CHECK(ucsx_uts51_is_emoji(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0xE0100), UCSX_OK); /* IVD variation selector */
+    CHECK(ucsx_uts37_is_variation_selector(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x1800), UCSX_OK); /* Mongolian */
+    CHECK(ucsx_utr54_is_mongolian(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x12000), UCSX_OK); /* Cuneiform */
+    CHECK(ucsx_utr56_is_cuneiform(&v));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x13000), UCSX_OK); /* Egyptian hieroglyph */
+    CHECK(ucsx_uax57_is_hieroglyph(&v));
+
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x41), UCSX_OK);
+    CHECK_EQ_U64(ucsx_uts46_disposition(&v), UNICODOID_UTS46_MAPPED); /* A -> a */
+    CHECK(!ucsx_uts51_is_emoji(&v));
+
+    /* Extended values are private-use/reserved: none of these properties. */
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    CHECK(!ucsx_uax38_is_unified_ideograph(&v));
+    CHECK(!ucsx_uax38_is_cjk_block(&v));
+    CHECK(!ucsx_uax45_is_usource(&v));
+    CHECK_EQ_U64(ucsx_uax53_joining_type(&v), UNICODOID_JT_U);
+    CHECK(!ucsx_uax53_is_joining_transparent(&v));
+    CHECK(!ucsx_uax57_is_hieroglyph(&v));
+    CHECK(!ucsx_uax60_is_ea_script(&v));
+    CHECK(!ucsx_uts37_is_variation_selector(&v));
+    CHECK_EQ_U64(ucsx_uts46_disposition(&v), UNICODOID_UTS46_DISALLOWED);
+    CHECK(!ucsx_uts51_is_emoji(&v));
+    CHECK(!ucsx_utr54_is_mongolian(&v));
+    CHECK(!ucsx_utr56_is_cuneiform(&v));
+    ucsx_uint_free(&v);
+}
+
 int main(void) {
     test_utr17();
     test_utr33();
@@ -769,5 +811,6 @@ int main(void) {
     test_uts35();
     test_uts58();
     test_utr59();
+    test_repertoire_reports();
     return ucsx_test_summary("algorithms");
 }

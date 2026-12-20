@@ -36,10 +36,10 @@
 | `test_ucsx_convert` | tests/test_ucsx_convert.c | 68 | U+ notation, form/space conversion, size probes, LE/BE serialization |
 | `test_ucsx_font` | tests/test_ucsx_font.c | 87 | UCXS metadata table, cmap 12/13, sfnt lookup, arbitrary-precision extended mapping and sidecar |
 | `test_ucsx_properties` | tests/test_ucsx_properties.c | 196 | UAX #44/#24 property view, UCS-X defaults, UTR #23 property model |
-| `test_ucsx_algorithms` | tests/test_ucsx_algorithms.c | 372 | UTR #17/#25/#33/#59, UAX #9/#14/#15/#29/#31/#34/#42/#50, UTS #10/#18/#35/#39/#55/#58/#61 |
+| `test_ucsx_algorithms` | tests/test_ucsx_algorithms.c | 401 | UTR #17/#25/#33/#59, UAX #9/#14/#15/#29/#31/#34/#42/#50, UTS #10/#18/#35/#39/#55/#58/#61 |
 | `test_ucsx_sdk` | tests/test_ucsx_sdk.c | 2535 | registry, codec/string APIs, profiles, transcoding, UCS-M byte identity |
 
-Total: **9,553 checks across 13 suites**.
+Total: **9,582 checks across 13 suites**.
 
 ## 3. Vector coverage
 

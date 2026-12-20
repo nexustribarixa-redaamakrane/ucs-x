@@ -29,6 +29,7 @@ add_library(ucsx STATIC
     src/ucsx_uint.c
     src/ucsx_space.c
     src/ucsx_stability.c
+    src/ucsx_reports.c
     src/ucsx_utf8.c
     src/ucsx_utf16.c
     src/ucsx_utf32.c
