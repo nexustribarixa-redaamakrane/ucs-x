@@ -50,25 +50,44 @@ Consumers that do not know the table MUST ignore it, as sfnt requires.
   table declares the UCS-X profile; without it the font is an ordinary
   Unicode font.
 
-## 4. Sidecar mapping
+## 4. Extended mapping (arbitrary precision)
+
+The OpenType `cmap` is 32-bit by format, but the UCS-X mapping layer is not.
+Two UCS-X-native carriers hold arbitrary-precision code points:
+
+### 4.1 Binary extended mapping table (`UXM1`)
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | Magic `UXM1` (`0x55584D31`) |
+| 4 | 2 | Version (1) |
+| 6 | 2 | Reserved (0) |
+| 8 | 4 | Entry count |
+| 12 | ... | Entries |
+
+Each entry is a 16-bit hexadecimal digit count, a 16-bit glyph ID, then that
+many bytes holding the digits (values 0..15, most significant first). Zero is
+stored with a digit count of 0. The table has no upper magnitude limit beyond
+implementation capacity.
+
+### 4.2 Sidecar mapping
 
 For engines that clamp at U+10FFFF, or for mapping spaces larger than a font,
 a text sidecar carries the same information:
 
 ```
 UCXS-SIDECAR 1
-SPACE 1
-MAXNUD 8
+SPACE 3
+MAXNUD 128
 FLAGS 4
 COUNT 2
 110000 42
-110001 43
+123456789ABCDEF0123456789ABCDEF0 43
 ```
 
 `SPACE`, `MAXNUD`, `FLAGS` and `COUNT` are decimal; code points and glyph IDs
-are uppercase hexadecimal. The file is UTF-8/ASCII, one record per line,
-`#` comments allowed. Code points are limited to 32 bits and glyph IDs to
-16 bits, like `cmap` itself.
+are uppercase hexadecimal of any length. The file is UTF-8/ASCII, one record
+per line, `#` comments allowed. Only glyph IDs remain 16-bit, as fonts require.
 
 ## 5. Engine notes
 
@@ -84,9 +103,10 @@ are uppercase hexadecimal. The file is UTF-8/ASCII, one record per line,
 
 ## 6. Limits
 
-- **32-bit mappings.** `cmap` fields are 32-bit, so UCS values above
-  U+FFFFFFFF cannot be mapped by any font. This is implementation capacity,
-  not a UCS-∞ limit.
+- **OpenType `cmap` is 32-bit.** Standard `cmap` entries cannot exceed
+  U+FFFFFFFF. The UCS-X extended mapping table and sidecar are arbitrary
+  precision, so UCS-∞ values of any size can still be mapped by UCS-X-aware
+  consumers. This is implementation capacity, not a UCS-∞ limit.
 - **65,535 glyphs.** A single font cannot hold more.
 - **No assignment.** UCS-X does not assign characters above U+10FFFF;
   extended mappings are private agreements between a font and its user.

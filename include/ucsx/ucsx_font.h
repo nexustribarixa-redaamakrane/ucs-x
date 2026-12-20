@@ -169,15 +169,104 @@ bool ucsx_font_sfnt_find_table(
 
 /* ---- Sidecar mapping ---------------------------------------------------- */
 
+/* ---- UCS-X extended mappings (arbitrary precision) --------------------- */
+
+/**
+ * @brief A UCS-X-native character-to-glyph mapping.
+ *
+ * Unlike ucsx_font_mapping_t (whose code point is limited to 32 bits by the
+ * OpenType cmap format), the code point here is an arbitrary-precision UCS-X
+ * value, so it covers UCS-G, UCS-E and UCS-∞.  Each code_point must be
+ * initialized (ucsx_font_extended_mapping_init) and released
+ * (ucsx_font_extended_mapping_free).
+ */
+typedef struct ucsx_font_extended_mapping {
+    ucsx_uint code_point;
+    uint32_t glyph_id;
+} ucsx_font_extended_mapping_t;
+
+/** Initialize an extended mapping. */
+void ucsx_font_extended_mapping_init(ucsx_font_extended_mapping_t* mapping);
+
+/** Release an extended mapping. */
+void ucsx_font_extended_mapping_free(ucsx_font_extended_mapping_t* mapping);
+
+/** Release an array of extended mappings. */
+void ucsx_font_extended_mappings_free(
+    ucsx_font_extended_mapping_t* mappings,
+    size_t count
+);
+
+/**
+ * @brief Validate extended mappings.
+ *
+ * Requires strictly increasing scalar code points of any magnitude and
+ * 16-bit glyph IDs.
+ */
+ucsx_status_t ucsx_font_extended_mappings_validate(
+    const ucsx_font_extended_mapping_t* mappings,
+    size_t count
+);
+
+/** True when the mapping's code point is above U+10FFFF. */
+bool ucsx_font_extended_mapping_is_extended(
+    const ucsx_font_extended_mapping_t* mapping
+);
+
+/**
+ * @brief Copy the 32-bit cmap mappings into extended mappings.
+ *
+ * Entries of @p out must be initialized.  On UCSX_ERR_BUFFER_TOO_SMALL,
+ * @p out_count receives the requirement.
+ */
+ucsx_status_t ucsx_font_extended_from_cmap(
+    const ucsx_font_mapping_t* in,
+    size_t count,
+    ucsx_font_extended_mapping_t* out,
+    size_t cap,
+    size_t* out_count
+);
+
+/** Exact encoded size of the binary extended mapping table. */
+ucsx_status_t ucsx_font_extended_table_size(
+    const ucsx_font_extended_mapping_t* mappings,
+    size_t count,
+    size_t* out_size
+);
+
+/**
+ * @brief Encode the binary extended mapping table ('UXM1').
+ *
+ * Layout: magic 'UXM1', version, count, then per mapping a 16-bit digit
+ * count, a 16-bit glyph id and the hexadecimal digits (one byte each,
+ * most significant first).
+ */
+ucsx_status_t ucsx_font_extended_table_encode(
+    const ucsx_font_extended_mapping_t* mappings,
+    size_t count,
+    uint8_t* out,
+    size_t cap,
+    size_t* out_written
+);
+
+/** Decode the binary extended mapping table.  Entries of @p out must be initialized. */
+ucsx_status_t ucsx_font_extended_table_decode(
+    const uint8_t* in,
+    size_t length,
+    ucsx_font_extended_mapping_t* out,
+    size_t cap,
+    size_t* out_count
+);
+
 /**
  * @brief Write the textual sidecar mapping.
  *
  * Format: a `UCXS-SIDECAR 1` line, SPACE/MAXNUD/FLAGS/COUNT lines, then one
- * `HEXCP GLYPH` line per mapping (uppercase hex).
+ * `HEXCP GLYPH` line per mapping (uppercase hex, arbitrary precision).
  */
 ucsx_status_t ucsx_font_sidecar_write(
     const ucsx_font_profile_t* profile,
-    const ucsx_font_mapping_t* mappings,
+    const ucsx_font_extended_mapping_t* mappings,
     size_t count,
     char* out,
     size_t cap,
@@ -187,14 +276,14 @@ ucsx_status_t ucsx_font_sidecar_write(
 /**
  * @brief Parse a textual sidecar mapping.
  *
- * @param mappings Output array, or NULL to query.
- * @param count Receives the number of mappings.
+ * Entries of @p mappings must be initialized.  @p mappings may be NULL to
+ * query; @p count receives the total number of mappings.
  */
 ucsx_status_t ucsx_font_sidecar_read(
     const char* text,
     size_t length,
     ucsx_font_profile_t* out_profile,
-    ucsx_font_mapping_t* mappings,
+    ucsx_font_extended_mapping_t* mappings,
     size_t cap,
     size_t* count
 );
