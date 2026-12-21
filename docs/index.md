@@ -25,5 +25,6 @@ The public C headers are under `include/ucsx/`:
 - `ucsx_convert.h` - U+ notation, form conversion, byte-order helpers
 - `ucsx_font.h` - font interoperability profile (UCXS table, cmap, sidecar)
 - `ucsx_reports.h` - UCS-X views of the repertoire-bound Unicode reports
+- `ucsx_icux.h` - ICU-X: XUIC services bound to the UCS-X systems
 - `ucsx_systems.h` - the fifteen Unicodoid encoding systems
 - `ucsx.h` - umbrella header

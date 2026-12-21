@@ -263,6 +263,43 @@ static void test_validate_offsets(void) {
     unicodoid_codec_free(&codec);
 }
 
+static void test_icux(void) {
+    CHECK(ucsx_icux_system(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE) ==
+          ucsx_system_get(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE));
+    CHECK(ucsx_icux_system((ucsx_space_t)9, UCSX_FORM_8, UCSX_ENDIAN_NONE) == NULL);
+
+    xuic_status_t xs = XUIC_OK;
+    xuic_unorm2_t* normalizer = ucsx_icux_normalizer_open(
+        UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE, UNICODOID_NORM_NFC, &xs);
+    CHECK(normalizer != NULL && xs == XUIC_OK);
+    if (normalizer) xuic_unorm2_close(normalizer);
+
+    ucsx_uint v;
+    ucsx_uint_init(&v);
+    int32_t category = 0;
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x41), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_category(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                    &v, &category), UCSX_OK);
+    CHECK(category == UNICODOID_CAT_UPPERCASE_LETTER);
+
+    /* Extended values fall back to the UCS-X defaults, not an error. */
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_category(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                    &v, &category), UCSX_OK);
+    CHECK(category == UNICODOID_CAT_PRIVATE_USE);
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x200000), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_category(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                    &v, &category), UCSX_OK);
+    CHECK(category == UNICODOID_CAT_UNASSIGNED);
+
+    /* Beyond 64 bits: still a defined UCS-X default. */
+    CHECK_STATUS(ucsx_uint_set_hex(&v, "123456789ABCDEF0123456789ABCDEF0123"), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_category(UCSX_SPACE_INFINITY, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                    &v, &category), UCSX_OK);
+    CHECK(category == UNICODOID_CAT_PRIVATE_USE);
+    ucsx_uint_free(&v);
+}
+
 int main(void) {
     CHECK_STATUS(unicodoid_init(), UNICODOID_OK);
     test_registry();
@@ -272,6 +309,7 @@ int main(void) {
     test_string_api();
     test_transcoding();
     test_validate_offsets();
+    test_icux();
     unicodoid_shutdown();
     return ucsx_test_summary("sdk");
 }

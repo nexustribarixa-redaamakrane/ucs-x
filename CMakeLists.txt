@@ -36,6 +36,7 @@ add_library(ucsx STATIC
     src/ucsx_codec.c
     src/ucsx_convert.c
     src/ucsx_font.c
+    src/ucsx_icux.c
     src/ucsx_systems.c
     src/ucsx_properties.c
     src/ucsx_uax9_bidi.c
