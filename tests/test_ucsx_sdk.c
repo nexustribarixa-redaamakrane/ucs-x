@@ -297,6 +297,75 @@ static void test_icux(void) {
     CHECK_STATUS(ucsx_icux_category(UCSX_SPACE_INFINITY, UCSX_FORM_8, UCSX_ENDIAN_NONE,
                                     &v, &category), UCSX_OK);
     CHECK(category == UNICODOID_CAT_PRIVATE_USE);
+
+    /* Extended defaults across the rest of the property surface. */
+    bool flag = false;
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 'A'), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_is_alphabetic(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                         &v, &flag), UCSX_OK);
+    CHECK(flag);
+    CHECK_STATUS(ucsx_uint_set_u64(&v, ' '), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_is_whitespace(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                         &v, &flag), UCSX_OK);
+    CHECK(flag);
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_is_alphabetic(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                         &v, &flag), UCSX_OK);
+    CHECK(!flag);
+    CHECK_STATUS(ucsx_icux_is_whitespace(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                         &v, &flag), UCSX_OK);
+    CHECK(!flag);
+
+    ucsx_uint mapped;
+    ucsx_uint_init(&mapped);
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 'a'), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_to_uppercase(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                        &v, &mapped), UCSX_OK);
+    CHECK(ucsx_uint_equals_u64(&mapped, 'A'));
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 'A'), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_to_lowercase(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                        &v, &mapped), UCSX_OK);
+    CHECK(ucsx_uint_equals_u64(&mapped, 'a'));
+
+    /* Extended values have no case mapping: identity. */
+    CHECK_STATUS(ucsx_uint_set_hex(&v, "123456789ABCDEF0123456789ABCDEF0123"), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_to_uppercase(UCSX_SPACE_INFINITY, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                        &v, &mapped), UCSX_OK);
+    CHECK(ucsx_uint_cmp(&mapped, &v) == 0);
+    CHECK_STATUS(ucsx_icux_to_lowercase(UCSX_SPACE_INFINITY, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                        &v, &mapped), UCSX_OK);
+    CHECK(ucsx_uint_cmp(&mapped, &v) == 0);
+
+    uint8_t combining = 0xFF;
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x0301), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_combining_class(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                           &v, &combining), UCSX_OK);
+    CHECK(combining == 230);
+    CHECK_STATUS(ucsx_uint_set_u64(&v, 0x110000), UCSX_OK);
+    CHECK_STATUS(ucsx_icux_combining_class(UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+                                           &v, &combining), UCSX_OK);
+    CHECK(combining == 0);
+    ucsx_uint_free(&mapped);
+
+    /* Converter between two UCS-X systems. */
+    xuic_ucnv_t* converter = ucsx_icux_converter_open(
+        UCSX_SPACE_M, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+        UCSX_SPACE_G, UCSX_FORM_8, UCSX_ENDIAN_NONE, NULL, &xs);
+    CHECK(converter != NULL && xs == XUIC_OK);
+    if (converter) {
+        const uint8_t text[] = { 0x41, 0xE5, 0xAD, 0x97 };
+        uint8_t buffer[16];
+        size_t written = 0;
+        CHECK(xuic_ucnv_convert(converter, text, sizeof text, buffer, sizeof buffer,
+                                &written) == XUIC_OK);
+        CHECK(written == sizeof text);
+        CHECK(memcmp(buffer, text, sizeof text) == 0);
+        xuic_ucnv_close(converter);
+    }
+    CHECK(ucsx_icux_converter_open(
+              (ucsx_space_t)9, UCSX_FORM_8, UCSX_ENDIAN_NONE,
+              UCSX_SPACE_M, UCSX_FORM_8, UCSX_ENDIAN_NONE, NULL, &xs) == NULL);
+    CHECK(xs == XUIC_ERR_INVALID_ARG);
     ucsx_uint_free(&v);
 }
 
